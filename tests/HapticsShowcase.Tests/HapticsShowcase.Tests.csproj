@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A dependency-free console test runner: no test framework packages needed (some networks can't reach nuget.org's v3 feed). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>HapticsShowcase.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HapticsShowcase.Core\HapticsShowcase.Core.csproj" />
+  </ItemGroup>
+</Project>

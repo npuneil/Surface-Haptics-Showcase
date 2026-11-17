@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything a haptic experience decides, with no Windows dependency: the haptic bus and its timing rules, the audio synth and
+       turntable physics, the six prototypes' models, and the use-case catalog. The app and the tests both build on it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>HapticsShowcase</RootNamespace>
+    <AssemblyName>HapticsShowcase.Core</AssemblyName>
+  </PropertyGroup>
+</Project>

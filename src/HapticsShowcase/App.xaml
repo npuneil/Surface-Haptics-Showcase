@@ -1,0 +1,20 @@
+<Application
+    x:Class="HapticsShowcase.App.ShowcaseApp"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Light">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <Color x:Key="SystemAccentColor">#5B5FC7</Color>
+            <Color x:Key="SystemAccentColorLight1">#7479DC</Color>
+            <Color x:Key="SystemAccentColorLight2">#9599EE</Color>
+            <Color x:Key="SystemAccentColorLight3">#B9BCF7</Color>
+            <Color x:Key="SystemAccentColorDark1">#4F52B2</Color>
+            <Color x:Key="SystemAccentColorDark2">#444791</Color>
+            <Color x:Key="SystemAccentColorDark3">#33344A</Color>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

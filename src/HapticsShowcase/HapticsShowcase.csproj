@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The showcase app: WinUI 3, unpackaged and self-contained, so it runs from a folder or a zip with nothing to install.
+       Haptics go through Windows.Devices.Haptics.InputHapticsManager (Windows 11 24H2 and later); everything a prototype
+       decides lives in HapticsShowcase.Core, which the tests cover. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.22621.0</TargetPlatformMinVersion>
+    <!-- InputHapticsManager is projected from SDK package .86 on. -->
+    <WindowsSdkPackageVersion>10.0.26100.86</WindowsSdkPackageVersion>
+    <!-- With no -r, a solution platform picks the processor; otherwise the SDK's own (arm64 on Snapdragon, x64 on Intel and AMD). -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(NETCoreSdkRuntimeIdentifier)' == 'win-x64'">win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-arm64</RuntimeIdentifier>
+    <Platforms>ARM64;x64</Platforms>
+    <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</PlatformTarget>
+    <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</PlatformTarget>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <EnableCoreMrtTooling>true</EnableCoreMrtTooling>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>SurfaceHapticsShowcase</AssemblyName>
+    <RootNamespace>HapticsShowcase.App</RootNamespace>
+    <AssemblyTitle>Surface Haptics Showcase</AssemblyTitle>
+    <NoWarn>$(NoWarn);NU1603</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="Exists('Assets\AppIcon.ico')">
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Assets\**" />
+    <Content Remove="Assets\**" />
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.3.9" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.5.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HapticsShowcase.Core\HapticsShowcase.Core.csproj" />
+  </ItemGroup>
+  <!-- Unpackaged publish leaves out the app's own resource index and compiled XAML, and without them App.xaml fails at startup. -->
+  <Target Name="ShowcasePublishXamlResources" AfterTargets="Publish">
+    <ItemGroup>
+      <ShowcaseXamlResource Include="$(OutDir)$(TargetName).pri" />
+      <ShowcaseXamlResource Include="$(OutDir)**\*.xbf" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(OutDir)$(TargetName).pri')" Text="$(TargetName).pri was not generated in $(OutDir)." />
+    <Copy SourceFiles="@(ShowcaseXamlResource)" DestinationFiles="@(ShowcaseXamlResource->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
