@@ -48,7 +48,7 @@ Waveform names are the Windows haptics vocabulary (`InputHapticsManager`, `Known
 **1. DJ scratch deck** (24/25, prototype: DJ Scratch)
 
 - **The moment:** Scratching a record: finding the start of a sample and the drum hits by feel while your eyes are on the crowd and the fader.
-- **What you feel:** Hover grains as the groove passes the needle (denser and stronger in loud passages), Click on each drum hit, Align on the cue mark, Collide on each change of direction; Step detents on the pitch fader with Align at 0%, Click at the crossfader cut-in.
+- **What you feel:** Hover grains as the groove passes the needle (denser and stronger in loud passages), Step on each kick, snare and stab, Align on the cue mark, Collide on each change of direction; Step detents on the pitch fader with Align at 0%, Align as the crossfader lets a deck in or out, Press and Release on the cut buttons.
 - **Why it matters:** The cue point is where scratching lives; feeling it lets you hit it without looking, the way a DJ feels a sticker on real vinyl.
 - **Devices:** Haptic touchpad, mouse wheel.
 
@@ -90,7 +90,7 @@ Waveform names are the Windows haptics vocabulary (`InputHapticsManager`, `Known
 **7. Music making: grids and knobs** (19/25)
 
 - **The moment:** Programming a step sequencer and turning virtual knobs while listening.
-- **What you feel:** Step per grid cell and knob detent, Align at center pan and unity gain, Click on each beat while scrubbing, Collide at a knob's end stop.
+- **What you feel:** Step per grid cell and knob detent, Align at center pan and unity gain, Hover on each beat while scrubbing, Collide at a knob's end stop.
 - **Why it matters:** Knobs with detents can be set by feel with eyes and ears on the music, like hardware.
 - **Devices:** Haptic touchpad, Slim Pen 2.
 
@@ -104,14 +104,14 @@ Waveform names are the Windows haptics vocabulary (`InputHapticsManager`, `Known
 **9. Board, card and dice games** (19/25)
 
 - **The moment:** Rolling dice, dealing and stacking cards, moving tokens.
-- **What you feel:** Collide as dice bounce off the rail, Click per card dealt, Align when a card snaps onto a pile, Success on a win.
+- **What you feel:** Collide as dice bounce off the rail, Step per card dealt, Align when a card snaps onto a pile, Success on a win.
 - **Why it matters:** Physical games are physical; the table's feel is half the fun.
 - **Devices:** Haptic touchpad.
 
 **10. Racing and sports games** (18/25)
 
 - **The moment:** Running over kerbs, shifting gears, contact with another car.
-- **What you feel:** Hover grains on rumble strips, Click per gear shift, Collide on contact.
+- **What you feel:** Hover grains on rumble strips, Step per gear shift, Collide on contact.
 - **Why it matters:** Controller-style feedback from the laptop's built-in input.
 - **Devices:** Haptic touchpad, controllers.
 
@@ -132,7 +132,7 @@ Waveform names are the Windows haptics vocabulary (`InputHapticsManager`, `Known
 **13. Rhythm games** (18/25)
 
 - **The moment:** Hitting notes in time.
-- **What you feel:** Click on each hit inside the timing window, a lighter Hover on near misses, Success on a full combo.
+- **What you feel:** Align on each hit inside the timing window, a lighter Hover on near misses, Success on a full combo.
 - **Why it matters:** Timing feedback lands faster than a visual judgment.
 - **Devices:** Haptic touchpad.
 
@@ -209,7 +209,7 @@ Waveform names are the Windows haptics vocabulary (`InputHapticsManager`, `Known
 **24. Language rhythm** (14/25)
 
 - **The moment:** Practicing syllables and stress.
-- **What you feel:** Click per syllable as you scrub through a word, Press on the stressed syllable.
+- **What you feel:** Step per syllable as you scrub through a word, Align on the stressed syllable.
 - **Why it matters:** Stress patterns you can feel, not just hear.
 - **Devices:** Haptic touchpad, Slim Pen 2.
 
@@ -311,7 +311,7 @@ Waveform names are the Windows haptics vocabulary (`InputHapticsManager`, `Known
 **9. Audio post and mixing** (20/25)
 
 - **The moment:** Riding faders and EQ knobs; scrubbing waveforms.
-- **What you feel:** Step per dB, Align at 0 dB, Collide at the limit, Click on transients while scrubbing.
+- **What you feel:** Step per dB, Align at 0 dB, Collide at the limit, Hover grains on transients while scrubbing.
 - **Why it matters:** A console's feel on a laptop; ears stay on the mix.
 - **Devices:** Haptic touchpad.
 
@@ -395,7 +395,7 @@ Waveform names are the Windows haptics vocabulary (`InputHapticsManager`, `Known
 **21. Retail point of sale** (16/25)
 
 - **The moment:** Ringing up items and applying discounts.
-- **What you feel:** Click per line item, Step per quantity, Collide at the discount limit, Success on payment.
+- **What you feel:** Align as each line item is added, Step per quantity, Collide at the discount limit, Success on payment.
 - **Why it matters:** Confirmation while looking at the customer.
 - **Devices:** Haptic touchpad.
 

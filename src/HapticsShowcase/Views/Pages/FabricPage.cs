@@ -15,7 +15,7 @@ namespace HapticsShowcase.App.Views.Pages;
 
 /// <summary>
 /// Consumer prototype 3, Feel the Fabric: a product page whose swatch you can feel. A finger on the touchpad gliding the pointer
-/// over it (or a haptic pen on the screen) crosses the fabric's raised features, each one a pulse: corduroy's ribs click one way
+/// over it (or a haptic pen on the screen) crosses the fabric's raised features, each one a pulse: corduroy's ribs bump one way
 /// and go quiet the other, denim ticks across its twill, velvet is plush against the nap and smooth with it (and keeps the
 /// trail), silk is almost nothing. The swatch is drawn from the same geometry the model feels, so what you see is what you feel.
 /// </summary>
@@ -75,7 +75,7 @@ internal sealed class FabricPage : ShowcasePage
     {
         var body = Columns(20, [-1, 340], BuildSwatch(), BuildSide());
         var stage = Stage("Consumer · prototype 3", "Feel the Fabric",
-            "Shop by touch. Rest a finger on the touchpad and glide the pointer over the swatch: corduroy's ribs click one way and go " +
+            "Shop by touch. Rest a finger on the touchpad and glide the pointer over the swatch: corduroy's ribs bump one way and go " +
             "quiet the other, denim ticks across its twill, velvet is plush against the nap, and silk is almost nothing.",
             body);
         ShowFabric();
@@ -290,7 +290,7 @@ internal sealed class FabricPage : ShowcasePage
 
     private static string Hint(FabricKind kind) => kind switch
     {
-        FabricKind.Corduroy => "Glide across the ribs, left and right: a click on each one. Up and down, along them, it's smooth.",
+        FabricKind.Corduroy => "Glide across the ribs, left and right: a firm bump on each one. Up and down, along them, it's smooth.",
         FabricKind.Denim => "Glide across the diagonal twill: fine, even ticks, firmer on the odd thick slub yarn. Trace along a twill line and it goes quiet.",
         FabricKind.CableKnit => "Cross the cables: a firm bump at each edge and twist, and a faint purl texture in the channels between.",
         FabricKind.Leather => "Wander anywhere: an irregular grain, with a tick on every crease between the pebbles.",
@@ -300,7 +300,7 @@ internal sealed class FabricPage : ShowcasePage
 
     private static Waveform[] WavesOf(FabricKind kind) => kind switch
     {
-        FabricKind.Corduroy => [Waveform.Click],
+        FabricKind.Corduroy => [Waveform.Step],
         FabricKind.CableKnit => [Waveform.Collide, Waveform.Hover],
         _ => [Waveform.Hover],
     };
@@ -444,11 +444,11 @@ internal sealed class FabricPage : ShowcasePage
         }
         static int Bands(double from, double to, double width) => (int)(Math.Floor(to / width) - Math.Floor(from / width));
 
-        // Corduroy: a Click on every rib crossed, and nothing tracing along one.
+        // Corduroy: a Step on every rib crossed, and nothing tracing along one.
         int crossed = _model.Crossings;
         long mark = await Glide(20, 200, 320, 200);
         int ribs = Bands(20, 320, FabricModel.CordWale);
-        smoke.Check("corduroy.across", smoke.Count(mark, Waveform.Click, "fabric.corduroy") == ribs && _model.Crossings - crossed == ribs,
+        smoke.Check("corduroy.across", smoke.Count(mark, Waveform.Step, "fabric.corduroy") == ribs && _model.Crossings - crossed == ribs,
             $"{smoke.Summary(mark)} over {ribs} ribs");
         mark = await Glide(306, 40, 306, 400);
         smoke.Check("corduroy.along", smoke.Sent(mark).Count == 0, $"along a rib for 360 DIP: {smoke.Summary(mark)}");

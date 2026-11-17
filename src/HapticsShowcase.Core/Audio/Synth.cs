@@ -27,66 +27,12 @@ public sealed class Rng(uint seed)
 }
 
 /// <summary>
-/// Every sound in the showcase, synthesized here at 48 kHz: no samples are shipped. The scratch record carries a sung "ahh", a
-/// horn stab, a kick and a snare, the classic material DJs scratch; the beat is a boom-bap loop to scratch over.
+/// Every sound in the showcase, synthesized here at 48 kHz: no samples are shipped. This holds the drums and the safe dial's
+/// sounds; the two DJ records are scored from these and more instruments in <see cref="Tracks"/>.
 /// </summary>
 public static class Synth
 {
     public const int Rate = 48000;
-
-    /// <summary>A sung "ahh": a gliding voice through the formants of the vowel /a/ (F1 730, F2 1090, F3 2440 Hz).</summary>
-    public static float[] Vowel(double seconds = 0.46, double startHz = 212, double endHz = 176)
-    {
-        int n = (int)(seconds * Rate);
-        var buffer = new float[n];
-        (double Hz, double Width, double Gain)[] formants = [(730, 90, 1.0), (1090, 110, 0.55), (2440, 170, 0.28), (3400, 250, 0.12)];
-        var rng = new Rng(7);
-        double phase = 0;
-        for (int i = 0; i < n; i++)
-        {
-            double t = i / (double)Rate;
-            double f0 = startHz + (endHz - startHz) * (t / seconds);
-            f0 *= 1 + 0.012 * Math.Sin(2 * Math.PI * 5.5 * t) * Math.Min(1, t / 0.12);
-            phase += f0 / Rate;
-            double s = 0;
-            int harmonics = (int)(4800 / f0);
-            for (int k = 1; k <= harmonics; k++)
-            {
-                double hz = k * f0, amp = 0;
-                foreach (var (fHz, width, gain) in formants)
-                {
-                    double x = (hz - fHz) / width;
-                    amp += gain / (1 + x * x);
-                }
-                s += amp / Math.Sqrt(k) * Math.Sin(2 * Math.PI * k * phase);
-            }
-            s += 0.015 * rng.Signed();
-            buffer[i] = (float)(s * Envelope(t, seconds, 0.018, 0.12));
-        }
-        return Normalize(buffer, 0.9f);
-    }
-
-    /// <summary>A brass stab: a B-flat chord whose brightness opens on the attack.</summary>
-    public static float[] Horn(double seconds = 0.36)
-    {
-        int n = (int)(seconds * Rate);
-        var buffer = new float[n];
-        double[] notes = [233.08, 293.66, 349.23, 466.16];
-        for (int i = 0; i < n; i++)
-        {
-            double t = i / (double)Rate;
-            double bright = 2.5 + 9 * Math.Min(1, t / 0.03) * Math.Exp(-t / 0.25);
-            double s = 0;
-            for (int note = 0; note < notes.Length; note++)
-            {
-                double f = notes[note] * (1 + 0.0015 * (note - 1.5));
-                for (int k = 1; k <= 14; k++) s += Math.Pow(k, -0.7) * Math.Exp(-(k - 1) / bright) * Math.Sin(2 * Math.PI * k * f * t);
-            }
-            double body = t < 0.01 ? 1 : 0.62 + 0.38 * Math.Exp(-(t - 0.01) / 0.08);
-            buffer[i] = (float)(s * body * Envelope(t, seconds, 0.008, 0.07));
-        }
-        return Normalize(buffer, 0.85f);
-    }
 
     public static float[] Kick(double seconds = 0.30)
     {
@@ -167,34 +113,6 @@ public static class Synth
             buffer[i] = (float)(s * Envelope(t, 0.16, 0.0008, 0.02));
         }
         return Normalize(buffer, 0.8f);
-    }
-
-    /// <summary>A two-bar boom-bap loop (kick, snare, swung hats), <paramref name="seconds"/> long.</summary>
-    public static float[] BreakLoop(double bpm, out double seconds)
-    {
-        double sixteenth = 60.0 / bpm / 4;
-        seconds = 32 * sixteenth;
-        var buffer = new float[(int)Math.Round(seconds * Rate)];
-        float[] kick = Kick(), snare = Snare(), hat = Hat(), open = Hat(0.18, 29);
-        int[] kicks = [0, 10, 16, 23, 26];
-        int[] snares = [4, 12, 20, 28];
-        for (int step = 0; step < 32; step++)
-        {
-            double at = step * sixteenth + (step % 2 == 1 ? 0.18 * sixteenth : 0);
-            if (kicks.Contains(step)) Mix(buffer, kick, at, 0.95f);
-            if (snares.Contains(step)) Mix(buffer, snare, at, 0.75f);
-            if (step is 15 or 31) Mix(buffer, snare, at, 0.22f);
-            if (step % 2 == 0) Mix(buffer, step == 14 || step == 30 ? open : hat, at, step % 4 == 0 ? 0.42f : 0.28f);
-        }
-        for (int i = 0; i < buffer.Length; i++) buffer[i] = (float)Math.Tanh(buffer[i] * 1.1);
-        return buffer;
-    }
-
-    public static void Mix(float[] into, float[] sound, double atSeconds, float gain)
-    {
-        int start = (int)Math.Round(atSeconds * Rate);
-        for (int i = 0; i < sound.Length && start + i < into.Length; i++)
-            if (start + i >= 0) into[start + i] += sound[i] * gain;
     }
 
     public static float[] Normalize(float[] buffer, float peak)

@@ -28,8 +28,14 @@ internal sealed class Services : IDisposable
 
     internal float[] ClunkSound { get; } = Synth.Clunk();
 
+    /// <summary>The DJ decks' records (deck A, then B), synthesized in the background from launch so the page opens without a wait.</summary>
+    internal Task<Record[]> DjTracks { get; } = Task.WhenAll(Task.Run(Tracks.BrassTacks), Task.Run(Tracks.NeonHit));
+
     /// <summary>Raised when a page needs the frame loop running (input arrived, something started moving).</summary>
     internal event Action? FramesWanted;
+
+    /// <summary>Raised when the window loses focus: keys held down now will come up somewhere else, so let go of what they hold.</summary>
+    internal event Action? Deactivated;
 
     /// <summary>Raised to open another page by its tag.</summary>
     internal event Action<string>? NavigateRequested;
@@ -44,6 +50,8 @@ internal sealed class Services : IDisposable
     internal void Navigate(string tag) => NavigateRequested?.Invoke(tag);
 
     internal void WarmUp() => WarmUpRequested?.Invoke();
+
+    internal void Deactivate() => Deactivated?.Invoke();
 
     /// <summary>Wheel units, positive meaning "forward" (scroll down, or right): a mouse notch is 120.</summary>
     internal static double WheelUnits(Microsoft.UI.Input.PointerPoint point)

@@ -19,6 +19,7 @@ internal static class CoreTests
         add("detents: nearest arrives on exact steps both ways", NearestExact);
         add("latch: once per contact, release delay", Latch);
         add("math: periodic crossings and circular deltas", MathHelpers);
+        add("waveforms: optional pulses fall back to one every touchpad plays; nothing but the pen uses Click", WaveformFallbacks);
         add("catalog: 25 per segment, scored, ranked, top 3 are the prototypes", Catalog);
         add("catalog: each legend row explains its waveforms and names its sources, once each", Legends);
         add("catalog: the docs generated from code are up to date", CatalogDocs);
@@ -225,6 +226,26 @@ internal static class CoreTests
         Assert.Near(-20, HapticMath.CircularDelta(10, 350, 360), 1e-9, "wraps back");
         Assert.Near(Math.PI, HapticMath.WrapAngle(3 * Math.PI), 1e-9, "wrap angle");
         Assert.Equal(70L, HapticMath.Mod(-30L, 100L), "mod of a negative");
+    }
+
+    /// <summary>
+    /// Windows' implementation guide requires every haptic touchpad and mouse to play the mandatory five, makes the rest optional, and
+    /// forbids Click on touchpads. A pulse a device can't play must still be felt, so each optional one names a mandatory fallback.
+    /// </summary>
+    private static void WaveformFallbacks()
+    {
+        foreach (var info in Waveforms.All.Where(w => w.Kind is WaveformKind.Pulse or WaveformKind.Outcome))
+        {
+            if (info.Optional)
+                Assert.True(Waveforms.Mandatory.Contains(info.Fallback), $"{info.Name} is optional and falls back to {info.Fallback}, which every device plays");
+            else
+                Assert.True(Waveforms.Mandatory.Contains(info.Waveform), $"{info.Name} is mandatory");
+        }
+        Assert.True(!Waveforms.Language.Contains(Waveform.Click), "Click isn't in the prototypes' language");
+        foreach (var p in UseCases.Prototypes)
+            Assert.True(!p.Feels.Contains(Waveform.Click), $"{p.Id} doesn't use Click: a touchpad never plays it");
+        foreach (var u in UseCases.All.Where(u => u.Id != "pen-grain"))
+            Assert.True(!u.Feel.Contains("Click"), $"{u.Id} doesn't ask for Click");
     }
 
     private static readonly string[] WaveformNames = ["Hover", "Collide", "Align", "Step", "Grow", "Click", "Press", "Release", "Success", "Error", "Ink", "Pencil", "Eraser"];

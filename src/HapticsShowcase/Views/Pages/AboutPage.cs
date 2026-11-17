@@ -47,6 +47,9 @@ internal sealed class AboutPage(Services services) : ShowcasePage(services)
         double shortest = pulses.Min(HapticBus.CooldownMs), longest = pulses.Max(HapticBus.CooldownMs);
         string Which(double ms) => string.Join(" and ", pulses.Where(w => HapticBus.CooldownMs(w) == ms).Select(w => Waveforms.Info(w).Name));
         int claimed = UseCases.Prototypes.SelectMany(p => p.Feels).Distinct().Count();
+        string fallbacks = string.Join(", ", Waveforms.All
+            .Where(w => w.Optional && w.Kind is WaveformKind.Pulse or WaveformKind.Outcome && w.Waveform != Waveform.Click)
+            .Select(w => $"{w.Name} as {Waveforms.Info(w.Fallback).Name}"));
         var audio = Services.Audio;
         string sound = audio.Running
             ? $"sound renders in {audio.QuantumSamples * 1000.0 / Math.Max(1, audio.SampleRate):0.#} ms buffers at {audio.SampleRate / 1000.0:0.#} kHz"
@@ -81,18 +84,20 @@ internal sealed class AboutPage(Services services) : ShowcasePage(services)
         var followed = CardBorder(Stack(10,
             H3("Followed from Sensory Studio"),
             Small("Checked against its haptic service, and kept the same here."),
-            Bullet("Raw waveform IDs, sent with fallback 0 so Windows can substitute one of the same kind when a device lacks it."),
+            Bullet($"Raw waveform IDs, sent with fallback 0 for the {Waveforms.Mandatory.Count} every haptic touchpad and mouse must play."),
             Bullet("Haptics only when the API is present, supported, and a haptic device is connected."),
             Bullet($"Intensity = ({floor:P0} + {1 - floor:P0} × the strength slider) × the request: a floor so the low end is still felt."),
             Bullet("Intensity only where the controller supports it; full strength sent plain; a refused scaled send retried without it."),
             Bullet($"A bounded warm-up: a Stop every 100 ms until the device answers, at most {InputHapticsOutput.WarmUpLimit} tries. An unbounded one would keep cancelling real feedback."),
             Bullet("A failed call turns haptics off rather than throwing into input handling."),
             Bullet("No controller pinned: each pulse follows the device that's driving the pointer."),
-            Bullet("The same vocabulary: Hover, Collide, Align, Step, Grow, Click, Success and Error, with Success and Error optional.")));
+            Bullet($"Its vocabulary, less Click: {string.Join(", ", Waveforms.Language.Select(w => Waveforms.Info(w).Name))}, with Success and Error optional.")));
 
         var added = CardBorder(Stack(10,
             H3("Added here"),
             Small("What a showcase of many prototypes needed on top."),
+            Bullet($"An explicit fallback for each optional pulse ({fallbacks}), because a touchpad may lack them. No Click outside the Lab: Windows' implementation guide forbids it on touchpads."),
+            Bullet("The waveforms each device reports it plays, shown in the Lab and written to the log."),
             Bullet($"One bus for every pulse, with timing rules: textures and detents at least {Bus.TextureGapMs:0} ms apart, {Bus.EventQuietMs:0} ms of quiet after an event, a cooldown per event."),
             Bullet("One pulse per input: when several could fire, a priority order picks the most important."),
             Bullet("A pulse monitor that draws every pulse as it fires, including the ones held back."),

@@ -6,22 +6,22 @@ Every pulse in the showcase is one of the simple-haptics waveforms Windows plays
 
 ## The vocabulary
 
-| Waveform | ID | Feels like | Use it for | Priority | Cooldown |
-|---|---|---|---|:-:|--:|
-| **Hover** | `0x1008` | Light pulse | Hovering a target, entering a drop zone, fine surface texture | 1 | 30 ms |
-| **Collide** | `0x1012` | Soft pulse | Reaching a boundary or bumping into an object | 5 | 90 ms |
-| **Align** | `0x1013` | Sharp pulse | Snapping to a guide, landing on a marker | 4 | 60 ms |
-| **Step** | `0x1014` | Firm pulse | Passing a detent or a discrete value | 2 | 20 ms |
-| **Grow** | `0x1015` | Dynamic pulse | Motion, transitions and intelligent system activity | 3 | 200 ms |
-| **Click** | `0x1003` | Crisp click | A clean mechanical click: ribs, transients, cut-ins | 2 | 20 ms |
-| **Press** | `0x1006` | Button down | Pressing a virtual button | 2 | 30 ms |
-| **Release** | `0x1007` | Button up | Releasing a virtual button | 2 | 30 ms |
-| **Success** (optional) | `0x1009` | Positive outcome | An action completed | 6 | 300 ms |
-| **Error** (optional) | `0x100A` | Negative outcome | An action was blocked or failed | 6 | 300 ms |
+| Waveform | ID | Feels like | Use it for | If the device lacks it | Priority | Cooldown |
+|---|---|---|---|---|:-:|--:|
+| **Hover** | `0x1008` | Light pulse | Hovering a target, entering a drop zone, fine surface texture | Every touchpad and mouse has it | 1 | 30 ms |
+| **Collide** | `0x1012` | Soft pulse | Reaching a boundary or bumping into an object | Every touchpad and mouse has it | 5 | 90 ms |
+| **Align** | `0x1013` | Sharp pulse | Snapping to a guide, landing on a marker | Every touchpad and mouse has it | 4 | 60 ms |
+| **Step** | `0x1014` | Firm pulse | Passing a detent or a discrete value | Every touchpad and mouse has it | 2 | 20 ms |
+| **Grow** | `0x1015` | Dynamic pulse | Motion, transitions and intelligent system activity | Every touchpad and mouse has it | 3 | 200 ms |
+| **Click** (optional) | `0x1003` | Medium pulse | A button clicked, on mice and pens: touchpads leave it out, so it can't be mistaken for their own click | Plays Step | 2 | 20 ms |
+| **Press** (optional) | `0x1006` | Button down | Pressing a virtual button | Plays Step | 2 | 30 ms |
+| **Release** (optional) | `0x1007` | Button up | Releasing a virtual button | Plays Hover | 2 | 30 ms |
+| **Success** (optional) | `0x1009` | Positive outcome | An action completed | Plays Grow | 6 | 300 ms |
+| **Error** (optional) | `0x100A` | Negative outcome | An action was blocked or failed | Plays Collide | 6 | 300 ms |
 
 - **Priority.** When one input could fire several pulses, only the most important is sent: Success = Error > Collide > Align > Grow > Step = Click = Press = Release > Hover. A tie goes to the stronger request.
 - **Cooldown.** An event is held back if the same waveform was sent less than its cooldown ago.
-- **Optional.** A device may not implement it. Every send carries fallback 0, so Windows can substitute a waveform of the same kind when a device lacks one.
+- **Optional.** Windows' input haptics implementation guide requires every haptic touchpad and mouse to play Hover, Collide, Align, Step, Grow. The rest are optional, and Click is forbidden on touchpads, where it would be confused with the touchpad's own click. So an optional pulse is sent with an explicit fallback from the mandatory five, and no prototype uses Click. The Lab lists what the device in use reports it plays.
 
 ### Continuous and pen waveforms
 
@@ -64,7 +64,7 @@ The intensity sent is `(0.35 + 0.65 × strength) × request`, kept between 0.05 
 
 ## Five principles
 
-1. **Meaningful.** Every pulse marks a moment: a snap, a boundary, an outcome. The 6 prototypes use 10 waveforms between them, each lists its own, and the smoke test fails if a page pulses one it doesn't list.
+1. **Meaningful.** Every pulse marks a moment: a snap, a boundary, an outcome. The 6 prototypes use 9 waveforms between them, each lists its own, and the smoke test fails if a page pulses one it doesn't list.
 2. **Distinct.** One input fires at most one pulse, the most important: Success = Error > Collide > Align > Grow > Step = Click = Press = Release > Hover.
 3. **Restrained.** Textures and detents at least 16 ms apart, 24 ms of quiet after an event, and a cooldown per event from 20 ms (Step and Click) to 300 ms (Success and Error).
 4. **Synchronized.** Pulses fire in the input handler, on the UI thread, before the frame that draws the change. Windows sends each one to the device that most recently gave the app input, if that input was recent, so it follows whichever touchpad or pen is in use.
@@ -74,28 +74,27 @@ The intensity sent is `(0.35 + 0.65 × strength) × request`, kept between 0.05 
 
 Each prototype's "What you feel" card is drawn from the legends below. Each row also names the sources it covers, as the pulse monitor labels them. The app's smoke test drives every page and fails if a listed waveform is never sent, if the page requests a pulse no row covers, or if a row's waveform never comes from one of its sources.
 
-| Prototype | Segment | Hover | Collide | Align | Step | Grow | Click | Press | Release | Success | Error |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| DJ Scratch | Consumer | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |
-| Safe Cracker | Consumer |  |  | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |
-| Feel the Fabric | Consumer | ✓ | ✓ |  |  |  | ✓ |  |  | ✓ |  |
-| Feel the Finding | Commercial |  | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
-| Trading Desk | Commercial | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |
-| Precision Layout | Commercial | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |
+| Prototype | Segment | Hover | Collide | Align | Step | Grow | Press | Release | Success | Error |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| DJ Scratch | Consumer | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |
+| Safe Cracker | Consumer |  |  | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |
+| Feel the Fabric | Consumer | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |
+| Feel the Finding | Commercial |  | ✓ | ✓ | ✓ | ✓ |  |  | ✓ |  |
+| Trading Desk | Commercial | ✓ | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |
+| Precision Layout | Commercial | ✓ | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |
 
 ### DJ Scratch
 
-Consumer: Feel the groove, the drum hits and the cue mark as you scratch a record.
+Consumer: Two decks, two tracks: feel the groove, the drum hits and the cue mark as you scratch.
 
 | Waveform | On this page | Sources |
 |---|---|---|
 | Hover | Groove grain: a light tick every 4° of travel, stronger when you move fast or the groove is loud | `turntable.scratch` |
-| Align | The cue sticker: the start of the "ahh"; the pitch fader landing on 0 % | `turntable.scratch`, `turntable.pitch` |
-| Click | Horn, kick and snare starting under the stylus; the crossfader cutting in or out | `turntable.scratch`, `turntable.crossfader` |
+| Align | The cue sticker on each record's hook; a pitch fader landing on 0 %; the crossfader letting a deck in or out | `turntable.scratch`, `turntable.pitch`, `turntable.crossfader` |
+| Step | Each kick, snare, clap, tom and stab passing under the stylus; a pitch fader: every 1 % | `turntable.scratch`, `turntable.pitch` |
 | Collide | Changing direction mid-scratch | `turntable.scratch` |
-| Grow | The motor starting | `turntable.start` |
-| Step | Pitch fader: every 1 % | `turntable.pitch` |
-| Press, Release | Cut button down (Release when it comes up) | `turntable.cut` |
+| Grow | A motor starting | `turntable.start` |
+| Press, Release | A cut button going down (Release when it comes up) | `turntable.cut` |
 
 ### Safe Cracker
 
@@ -115,7 +114,7 @@ Consumer: Brush six fabrics before you buy: corduroy, denim, cable knit, leather
 
 | Waveform | On this page | Sources |
 |---|---|---|
-| Click | Corduroy: a crisp click on every rib you cross, and nothing along them | `fabric.corduroy` |
+| Step | Corduroy: a firm Step on every rib you cross, and nothing along them | `fabric.corduroy` |
 | Hover | Denim's twill, cable knit's purl rows, leather's creases, velvet against the nap, silk's faint whisper | `fabric.denim`, `fabric.cableknit`, `fabric.leather`, `fabric.velvet`, `fabric.silk` |
 | Collide | Cable knit: the edges and twists of each cable | `fabric.cableknit` |
 | Success | Added to your bag | `fabric.bag` |

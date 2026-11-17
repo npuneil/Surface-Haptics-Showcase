@@ -84,6 +84,7 @@ internal sealed partial class MainWindow : Window
         Activated += (_, e) =>
         {
             if (e.WindowActivationState != WindowActivationState.Deactivated) WarmUp();
+            else _services.Deactivate();
         };
         Closed += OnClosed;
         SetUpWindow();

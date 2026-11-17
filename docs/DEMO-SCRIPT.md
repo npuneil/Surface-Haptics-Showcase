@@ -12,7 +12,7 @@ All six prototypes take about 8 minutes; a 3-minute version is at the end. Lead 
 - **The strip along the bottom is the pulse monitor.** It shows the last four seconds: one bar per pulse, in its waveform's color, as
   tall as its intensity. Solid bars were sent; faint bars were muted by the Haptics switch; grey ticks were held back by the timing
   rules. Point the room at it: they see the rhythm you feel.
-- **Strength** (bottom right) starts at 75%. Turn it up in a noisy room. **Sound** is on: the deck and the safe sound in step with
+- **Strength** (bottom right) starts at 75%. Turn it up in a noisy room. **Sound** is on: the decks and the safe sound in step with
   the haptics.
 - Open the app before the meeting and keep it open: it starts on Home, with all six prototypes a click away.
 
@@ -20,13 +20,18 @@ All six prototypes take about 8 minutes; a 3-minute version is at the end. Lead 
 
 ### 1. DJ Scratch (90 s): "feel the groove"
 
-1. Two fingers on the touchpad: scroll to move the record. Rock back and forth over the cue sticker: a baby scratch.
+Two decks, each with its own 30.6-second track, both at 94.1 BPM in D minor so they mix: *Brass Tacks* (boom bap) on A and
+*Neon Hit* (electro funk) on B. Each record starts on its hook, a brass stab on A and an orchestra stab on B, under a cue sticker.
+
+1. Two fingers on the touchpad over deck A: scroll to move the record. Press **Cue**, then rock back and forth over the hook: a
+   baby scratch.
    - **Feel:** the groove's grain, a light tick every 4° of travel, stronger when you move fast or the groove is loud; a sharp
-     Align on the cue sticker, the start of the "ahh"; a Collide each time you change direction.
-2. **Start motor** (a Grow as it spins up), then **Play beat**. Scratch over the beat.
-   - **Feel:** a Click on each horn, kick and snare as it passes under the stylus.
-3. Chop the sound with the crossfader, or **Hold to cut** (a Press as it goes down, a Release as it comes up).
-4. Nudge the pitch fader: a Step every 1%, and an Align at zero.
+     Align on the cue sticker; a Collide each time you change direction.
+2. **Start** deck B (a Grow as it spins up), then scratch deck A over B's beat. Push A forward past its hook into its beat.
+   - **Feel:** a Step on each kick, snare, clap, tom and stab as it passes under the stylus.
+3. Chop with the crossfader: near either end it cuts a deck in or out, with an Align. Or hold **Cut A** or **Cut B** (or the Z
+   and X keys): a Press as it goes down, a Release as it comes up.
+4. Nudge a pitch fader: a Step every 1%, and an Align at zero.
 
 > "Nothing pulses while the record just spins: the haptics follow your hand. That's the rule everywhere in this app: a pulse
 > means something you did."
@@ -42,7 +47,7 @@ All six prototypes take about 8 minutes; a 3-minute version is at the end. Lead 
 ### 3. Feel the Fabric (45 s): "texture is what a product photo can't show"
 
 1. Rest a finger on the touchpad and glide over the swatch; no click needed. Slow strokes feel best.
-2. **Corduroy:** across the ribs (a crisp Click on each one), then along them (nothing).
+2. **Corduroy:** across the ribs (a firm Step on each one), then along them (nothing).
 3. **Velvet:** stroke up, then down: plush against the nap and smooth with it, and it keeps the trail. **Smooth the pile** resets it.
 4. **Leather**, then **silk**: creases, then almost nothing. **Add to bag** ends on a Success.
 
@@ -90,8 +95,8 @@ All six prototypes take about 8 minutes; a 3-minute version is at the end. Lead 
 
 ## The 3-minute version
 
-DJ Scratch (scratch, cue sticker, motor and beat), Feel the Finding (scroll to a center slice), Trading Desk (drag to the hard
-limit, hold to send). One consumer moment, two commercial ones.
+DJ Scratch (cue, a baby scratch, then scratch A over B's beat), Feel the Finding (scroll to a center slice), Trading Desk (drag to
+the hard limit, hold to send). One consumer moment, two commercial ones.
 
 ## Talking points
 
@@ -107,6 +112,7 @@ limit, hold to send). One consumer moment, two commercial ones.
 | Symptom | Fix |
 |---|---|
 | The monitor shows solid bars but nothing is felt | Move a finger on the touchpad first: Windows only sends pulses to a device with recent input. Check Windows' touchpad haptics setting and intensity, and the app's Strength. |
+| One kind of pulse feels weaker or different from the others | The device may not play that waveform and is playing its fallback. The Haptics lab's Waveforms line lists what the device in use plays, and what each pulse it lacks plays instead. |
 | Faint bars only | The Haptics switch (bottom right) is off. |
 | "No haptic touchpad, pen or mouse found" | The app still runs: pulses are shown, not felt. Demo from the monitor, or use a PC with a haptic device. |
 | "Haptics switched off after an error" | Restart the app. The error is in `%LOCALAPPDATA%\SurfaceHapticsShowcase\logs`. |

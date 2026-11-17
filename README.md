@@ -1,6 +1,6 @@
 # Surface Haptics Showcase
 
-A native Windows app (WinUI 3) that shows what haptics can do on a Surface touchpad. Scratch a record and feel the groove, crack a
+A native Windows app (WinUI 3) that shows what haptics can do on a Surface touchpad. Scratch two records and feel the groove, crack a
 safe by feel, brush fabric before you buy, feel where an AI flagged a finding on a CT, feel the risk limits on an order ticket, and
 feel machines line up and bump on a factory floor. It follows the haptic conventions of Microsoft's
 [Sensory Studio](https://github.com/Windows-Design-Research/SensoryStudio) sample ([how](docs/BASELINE.md)), and everything runs on
@@ -11,16 +11,16 @@ working prototypes:
 
 | Prototype | Segment | Rank (score of 25) | What it shows | Waveforms |
 |---|---|---|---|---|
-| **DJ Scratch** | Consumer | 1 (24) | Feel the groove, the drum hits and the cue mark as you scratch a record | Hover, Align, Click, Collide, Grow, Step, Press, Release |
+| **DJ Scratch** | Consumer | 1 (24) | Two decks, two tracks: feel the groove, the drum hits and the cue mark as you scratch | Hover, Align, Step, Collide, Grow, Press, Release |
 | **Safe Cracker** | Consumer | 2 (23) | Find the combination by feel: the tumbler catches on one number | Step, Align, Grow, Success, Error |
-| **Feel the Fabric** | Consumer | 3 (22) | Brush six fabrics before you buy: corduroy, denim, cable knit, leather, velvet, silk | Click, Hover, Collide, Success |
+| **Feel the Fabric** | Consumer | 3 (22) | Brush six fabrics before you buy: corduroy, denim, cable knit, leather, velvet, silk | Step, Hover, Collide, Success |
 | **Feel the Finding** | Commercial | 1 (23) | Scroll a CT stack and feel where the AI flagged a nodule | Step, Grow, Align, Collide, Success |
 | **Trading Desk** | Commercial | 2 (22) | Risk limits you can feel on the order ticket and levels you can feel on the chart | Hover, Align, Grow, Step, Collide, Success, Error |
 | **Precision Layout** | Commercial | 3 (22) | Place machines on a factory floor: guides, collisions and clearances by feel | Grow, Align, Collide, Hover, Step, Success, Error |
 
 Presenting it? Start with the [demo script](docs/DEMO-SCRIPT.md). Setting up a PC? See [Quick start](#quick-start).
 
-![DJ Scratch: the record, the waveform under the stylus, and the "What you feel" card](docs/screenshots/dj.png)
+![DJ Scratch: two decks, each with its own track, the mixer, and the "What you feel" card](docs/screenshots/dj.png)
 
 | | |
 |---|---|
@@ -51,9 +51,12 @@ suits.
 
 ## How the haptics work
 
-- **Windows' own waveforms.** Every pulse is one of the waveforms Windows plays through `InputHapticsManager`: Hover, Collide,
-  Align, Step, Grow, Click, Press, Release, Success and Error. Windows sends each pulse to the touchpad, pen or mouse that most
-  recently gave input.
+- **Windows' own waveforms.** Every pulse is one of the waveforms Windows plays through `InputHapticsManager`. Hover, Collide,
+  Align, Step and Grow are the five every haptic touchpad and mouse must play. Press, Release, Success and Error are optional, so
+  each is sent with one of those five as its fallback. No prototype uses Click:
+  [Windows' implementation guide](https://learn.microsoft.com/windows-hardware/design/component-guidelines/input-haptics-implementation-guide)
+  forbids it on touchpads, where it would be mistaken for the touchpad's own click. Windows sends each pulse to the touchpad, pen
+  or mouse that most recently gave input, and the Haptics lab lists the waveforms that device says it plays.
 - **A pulse means something you did.** Pulses follow your hand: nothing pulses while the record just spins.
 - **One bus for every pulse.** It applies the Haptics switch and the Strength slider. When one input could fire several pulses, it
   sends only the most important. It also spaces them out: textures and detents at least 16 ms apart, 24 ms of quiet after an
@@ -94,8 +97,8 @@ needed. It holds the app (`SurfaceHapticsShowcase.exe`) and `Install-Shortcut.cm
    (Start-Process .\SurfaceHapticsShowcase.exe '--self-test' -NoNewWindow -Wait -PassThru).ExitCode
    ```
 
-   0 means all 12 required checks passed: the waveform IDs, the sounds, the CT volume, the trading session, the factory hall, the
-   use-case catalog and how long each asset takes to generate. It also notes whether Windows found a haptic device.
+   0 means all 12 required checks passed: the waveform IDs, the two DJ tracks, the audio, the CT volume, the trading session, the
+   factory hall, the use-case catalog and how long each asset takes to generate. It also notes whether Windows found a haptic device.
 5. **Open the app** and follow the [demo script](docs/DEMO-SCRIPT.md). Keep a finger on the touchpad: Windows sends pulses only
    to a device with recent input.
 
@@ -142,7 +145,7 @@ Don't run two smokes at once.
 
 | Option | What it does | Exit codes |
 |---|---|---|
-| `--self-test` | Headless: probes the haptics API and device, renders the sounds muted, builds the CT volume, the trading session and the hall, and times each one | 0 passed, 1 a required check failed |
+| `--self-test` | Headless: probes the haptics API and device, synthesizes both DJ tracks, renders the audio muted, builds the CT volume, the trading session and the hall, and times each one | 0 passed, 1 a required check failed |
 | `--smoke` | Opens the window without taking focus, then drives every page through UI Automation and the pages' own handlers, with no injected input. It checks what each prototype pulsed, the layout, the render and frame budgets and the audio, then exits | 0 passed, 1 a check failed or the window was closed during the run |
 | `--smoke-pages TAGS` | With `--smoke`: only these pages, comma-separated (for example `dj,safe`) | |
 | `--screenshots DIR` | With `--smoke`: also saves each page as PNG | |
@@ -156,17 +159,17 @@ A problem with the options exits with code 2.
 
 ## What we've verified
 
-The 1.0.0 package, on our Surface Laptop Ultra (Arm64, haptic touchpad) with Windows 11 Insider Preview build 28110, on
+The 1.1.0 package, on our Surface Laptop Ultra (Arm64, haptic touchpad) with Windows 11 Insider Preview build 28110, on
 November 17, 2026:
 
 | Test | Result |
 |---|---|
-| Unit tests: the bus's timing and priority rules, the strength curve, each scenario model, the catalog and the cards, and the generated docs | 58 of 58 passed |
+| Unit tests: the bus's timing and priority rules, the strength curve, the waveform fallbacks, each scenario model, both tracks, the catalog and the cards, and the generated docs | 64 of 64 passed |
 | Self-test | 12 of 12 required checks passed |
-| UI smoke (`tests\Native-Smoke.ps1 -Exe <the package> -Screenshots`) at 1440 × 900 | 229 of 229 checks passed, in 105.6 s |
-| UI smoke at 1100 × 700 | 229 of 229, in 104.8 s |
-| UI smoke as a PC with no haptic device (`--simulate-no-device`) | 230 of 230, in 105.3 s: 774 pulses shown and no calls to the device |
-| `Build-Package.ps1`: the package's own self-test and short smoke | 12 of 12, and 73 of 73 checks |
+| UI smoke (`tests\Native-Smoke.ps1 -Exe <the package> -Screenshots`) at 1440 × 900 | 245 of 245 checks passed, in 106.5 s |
+| UI smoke at 1100 × 700 | 245 of 245, in 110.2 s |
+| UI smoke as a PC with no haptic device (`--simulate-no-device`) | 246 of 246, in 108.6 s: 835 pulses shown and no calls to the device |
+| `Build-Package.ps1`: the package's own self-test and short smoke | 12 of 12, and 89 of 89 checks |
 
 Each full smoke run visits all ten pages and checks, among other things:
 
@@ -180,14 +183,14 @@ Each full smoke run visits all ten pages and checks, among other things:
 - **The app's work in each frame** averaging under 4 ms; audio rendering with no errors; and no unhandled exceptions.
 
 **The card check finds real gaps.** When we tightened it from waveforms to waveform-and-source pairs, it found three rows that
-didn't mention a pulse the page sent: the DJ deck's crossfader Click, Precision Layout's Collide when a turn is refused, and cable
+didn't mention a pulse the page sent: the DJ deck's crossfader, Precision Layout's Collide when a turn is refused, and cable
 knit's Hover between its cables. All three cards now cover them. Removing two of those sources from the cards again makes a unit
 test fail and name both.
 
 What that doesn't cover yet:
 
 - **The feel.** No automated test can feel a pulse. Windows plays a pulse only on a device with recent real input, and the smoke
-  injects none, so Windows refused all 775 haptic calls the 1440 × 900 run made. The tests prove what the app asks for and when.
+  injects none, so Windows refused all 833 haptic calls the 1440 × 900 run made. The tests prove what the app asks for and when.
   How it feels needs a person, a haptic device and the [demo script](docs/DEMO-SCRIPT.md).
 - **Other devices.** Only the Surface Laptop Ultra's touchpad: not yet a Surface Laptop 8, a Surface Slim Pen 2 or a haptic mouse.
 - **x64.** `Build-Package.ps1 -Runtime win-x64` is there for Intel and AMD PCs, but we haven't built or run that package.
@@ -202,13 +205,14 @@ From the three smoke runs above (the ranges cover all three). The app measures t
 
 | What | Measured |
 |---|---|
-| The app's work in each UI frame, over about 6,200 frames a run | 0.237 to 0.242 ms on average; the slowest 4.5 to 10.8 ms |
-| A CT slice through its window, about 160 renders a run | 0.26 to 0.29 ms on average; 95% within 0.45 ms; the slowest 0.53 to 1.40 ms |
-| Generating all 120 CT slices, off the UI thread | 29 to 39 ms |
-| The whole fabric swatch (1280 × 880 px), 6 redraws a run | 21 to 30 ms on average; the slowest 76 to 89 ms |
-| Velvet's trail, about 160 frames a run | 0.3 ms on average; 95% within 0.6 ms; the slowest 0.9 to 1.3 ms |
+| The app's work in each UI frame, over about 6,400 frames a run | 0.227 to 0.270 ms on average; the slowest 3.3 to 5.0 ms |
+| A CT slice through its window, 163 renders a run | 0.25 to 0.32 ms on average; 95% within 0.57 ms; the slowest 0.93 to 1.40 ms |
+| Generating all 120 CT slices, off the UI thread | 22 to 29 ms |
+| The whole fabric swatch (1280 × 880 px), 6 redraws a run | 21 to 28 ms on average; the slowest 84 to 100 ms |
+| Velvet's trail, 159 frames a run | 0.2 to 0.4 ms on average; 95% within 0.8 ms; the slowest 0.5 to 1.1 ms |
 | Audio | 48 kHz in 10 ms quanta, with no errors |
-| The slowest asset to generate in the self-test, from a cold start | 79 ms (budget 2,000 ms) |
+| Synthesizing each deck's 30.6-second track in the self-test, from a cold start | 55 ms (Brass Tacks) and 40 ms (Neon Hit) |
+| The slowest asset to generate in the self-test, from a cold start | 76 ms (budget 2,000 ms) |
 
 ## Where things live
 
@@ -242,7 +246,8 @@ docs\                        BASELINE.md, DEMO-SCRIPT.md, USE-CASES.md and HAPTI
 - All the data is synthetic. The CT volume is built from simple shapes: it isn't patient data, and it isn't for clinical use.
   CTSO and its trading session are fictional: not market data, and not advice. The factory hall is fictional, and its sizes and
   clearances are illustrative. The products and prices in *Feel the Fabric* are made up.
-- Every sound is synthesized in the app at 48 kHz, with no samples: the sung "ahh", the horn, the kick, the snare and the 92 BPM
-  beat.
+- Every sound is synthesized in the app at 48 kHz, with no samples. The DJ decks' two original 30.6-second tracks, both at
+  94.1 BPM in D minor, are composed in code: *Brass Tacks* (boom bap: a brass stab, swung drums, Rhodes and upright bass) and
+  *Neon Hit* (electro funk: an orchestra stab, an 808 kit, synth bass and a string pad).
 - The app icon is an original drawing.
 - We present Surface Laptop Ultra as a Builder PC. If asked about Copilot+, answer accurately and confirm on the SKU.

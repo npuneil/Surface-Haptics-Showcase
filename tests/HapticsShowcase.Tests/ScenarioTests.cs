@@ -7,17 +7,23 @@ namespace HapticsShowcase.Tests;
 /// <summary>The six prototypes' haptic contracts: what each gesture must make you feel, and what must stay quiet.</summary>
 internal static class ScenarioTests
 {
-    private static readonly Lazy<Record> ScratchRecord = new(Records.Scratch);
+    private static readonly Lazy<Record> TrackA = new(Tracks.BrassTacks);
+    private static readonly Lazy<Record> TrackB = new(Tracks.NeonHit);
 
     public static void Register(Action<string, Action> add)
     {
-        add("dj: a revolution feels the drums, the cue and the grain", DjRevolution);
+        add("dj: a turn from the cue feels the hook, then each drum hit, on both tracks", DjRevolution);
         add("dj: a baby scratch Collides on each reversal, a tremor doesn't", DjBabyScratch);
         add("dj: pitch fader Steps per percent and Aligns at zero", DjPitch);
-        add("dj: crossfader cut-in clicks and closes the deck", DjCrossfader);
         add("dj: two-finger scroll grabs, then lets go when scrolling stops", DjWheel);
+        add("dj: Cue drops the needle on the hook; a held record stays there", DjCue);
+        add("dj: the crossfader cuts each deck in and out with an Align", DjCrossfader);
+        add("dj: a cut button silences its deck only, Press down and Release up", DjCut);
+        add("tracks: two different 30.6 s records, 17 turns each, one cue on the hook", TracksShape);
+        add("tracks: matched loudness, a standout hook, a silent tail, a click-free loop", TracksLevels);
+        add("tracks: hits under 30 ms apart merge into one onset", TracksMerge);
         add("deck: plays forward, silences when held, plays backward", DeckRender);
-        add("mixer: voices and limiter stay in range", MixerRange);
+        add("mixer: two decks, voices and limiter stay in range", MixerRange);
         add("safe: opens by feel (right, left, right)", SafeOpens);
         add("safe: the wrong direction never catches", SafeWrongDirection);
         add("safe: whole-number turns click and catch on arrival", SafeWholeNumbers);
@@ -58,10 +64,17 @@ internal static class ScenarioTests
 
     // DJ Scratch
 
-    private static (Rig Rig, TurntableModel Dj) Dj()
+    private static (Rig Rig, TurntableModel Dj) Dj(Record? record = null)
     {
         var rig = new Rig();
-        return (rig, new TurntableModel(rig.Bus, new TurntableDeck(ScratchRecord.Value)));
+        return (rig, new TurntableModel(rig.Bus, new TurntableDeck(record ?? TrackA.Value)));
+    }
+
+    private static (Rig Rig, DjMixerModel Mixer, TurntableDeck A, TurntableDeck B) DjMixer()
+    {
+        var rig = new Rig();
+        var (a, b) = (new TurntableDeck(TrackA.Value), new TurntableDeck(TrackB.Value));
+        return (rig, new DjMixerModel(rig.Bus, a, b), a, b);
     }
 
     private static void Scratch(Rig rig, TurntableModel dj, double degrees, double stepDegrees = 2, double ms = 10)
@@ -74,26 +87,36 @@ internal static class ScenarioTests
         }
     }
 
+    /// <summary>
+    /// From just before the cue to 3.5 s into each track at the speed it plays (2° every 10 ms is 33⅓ RPM): the hook on the cue, then
+    /// the fill that ends bar 1 and the first hits of the beat.
+    /// </summary>
     private static void DjRevolution()
     {
-        var (rig, dj) = Dj();
-        dj.Grab(rig.Now);
-        var labels = new List<string>();
-        for (int i = 0; i < 182; i++)
+        foreach (var (track, expected) in new[] { (TrackA.Value, "Stab,Snare,Snare,Snare,Snare,Kick,Snare"), (TrackB.Value, "Stab,Tom,Tom,Tom,Tom,Kick,Clap") })
         {
-            rig.Wait(10);
-            var before = dj.LastOnset;
-            dj.MoveBy(2, rig.Now);
-            if (dj.LastOnset is { } onset && onset != before) labels.Add(onset.Label);
+            var (rig, dj) = Dj(track);
+            dj.Grab(rig.Now);
+            Scratch(rig, dj, -20);
+            // The first step forward is the turn's one change of direction; after it the hand only goes forward, to 700° (3.5 s).
+            Scratch(rig, dj, 2);
+            long mark = rig.Bus.Mark;
+            var labels = new List<string>();
+            for (int i = 0; i < 359; i++)
+            {
+                double before = dj.LastOnsetMs;
+                Scratch(rig, dj, 2);
+                if (dj.LastOnsetMs != before && dj.LastOnset is { } onset) labels.Add(onset.Label);
+            }
+            Assert.Equal(expected, string.Join(",", labels), $"{track.Name}: what passes the stylus, in order");
+            Assert.Equal(1, rig.Count(Waveform.Align, mark), $"{track.Name}: an Align on the cue");
+            Assert.Equal(6, rig.Count(Waveform.Step, mark), $"{track.Name}: a Step per hit");
+            Assert.Equal(0, rig.Count(Waveform.Collide, mark), $"{track.Name}: no reversals going one way");
+            var grain = rig.Sent(mark, Waveform.Hover);
+            Assert.True(grain.Count >= 120, $"{track.Name}: groove grain ({grain.Count} Hovers over 718°)");
+            double loud = grain.Max(e => e.Requested), quiet = grain.Min(e => e.Requested);
+            Assert.True(loud > quiet * 1.3, $"{track.Name}: grain follows loudness ({quiet:0.00} to {loud:0.00})");
         }
-        Assert.Equal("Horn,Kick,Snare,Ahh", string.Join(",", labels), "onsets in groove order");
-        Assert.Equal(3, rig.Count(Waveform.Click), "a Click per drum hit");
-        Assert.Equal(1, rig.Count(Waveform.Align), "an Align on the cue");
-        Assert.True(rig.Count(Waveform.Hover) >= 60, $"groove grain ({rig.Count(Waveform.Hover)} Hovers over 364°)");
-        Assert.Equal(0, rig.Count(Waveform.Collide), "no reversals going one way");
-        var loud = rig.Sent(1, Waveform.Hover).Max(e => e.Requested);
-        var quiet = rig.Sent(1, Waveform.Hover).Min(e => e.Requested);
-        Assert.True(loud > quiet * 1.3, $"grain follows loudness ({quiet:0.00} to {loud:0.00})");
     }
 
     private static void DjBabyScratch()
@@ -148,33 +171,6 @@ internal static class ScenarioTests
         Assert.Near(0.08, dj.Deck.Pitch, 1e-12, "clamped to ±8%");
     }
 
-    private static void DjCrossfader()
-    {
-        var (rig, dj) = Dj();
-        dj.SetCrossfader(0.5);
-        Assert.Equal(0, rig.Sent().Count, "moving while open is quiet");
-        rig.Wait(50);
-        dj.SetCrossfader(0.01);
-        Assert.Equal(0.0, dj.Deck.Gain, "closed");
-        rig.Wait(50);
-        dj.SetCrossfader(0.3);
-        Assert.Equal(1.0, dj.Deck.Gain, "open");
-        var clicks = rig.Sent(1, Waveform.Click);
-        Assert.Equal(2, clicks.Count, "a Click closing and opening");
-        Assert.True(clicks[1].Requested > clicks[0].Requested, "the cut-in is the sharper click");
-        dj.SetCut(true);
-        Assert.Equal(0.0, dj.Deck.Gain, "cut button closes");
-        dj.SetCut(true);
-        rig.Wait(50);
-        dj.SetCut(false);
-        Assert.Equal(1.0, dj.Deck.Gain, "and reopens");
-        Assert.Equal(1, rig.Count(Waveform.Press), "the cut button presses once, however long it's held");
-        Assert.Equal(1, rig.Count(Waveform.Release), "and releases once");
-        dj.SetMotor(true);
-        dj.SetMotor(true);
-        Assert.Equal(1, rig.Count(Waveform.Grow), "motor start Grows once");
-    }
-
     private static void DjWheel()
     {
         var (rig, dj) = Dj();
@@ -198,6 +194,139 @@ internal static class ScenarioTests
         Assert.Near(start, dj.Deck.Angle, 1e-6, "reverse wheel moves back");
     }
 
+    private static void DjCue()
+    {
+        var (rig, dj) = Dj();
+        dj.SetMotor(true);
+        dj.SetMotor(true);
+        Assert.Equal(1, rig.Count(Waveform.Grow), "motor start Grows once");
+        dj.Deck.Advance(5);
+        Assert.True(dj.Deck.PositionSeconds > 4, $"playing ({dj.Deck.PositionSeconds:0.00} s in)");
+        long mark = rig.Bus.Mark;
+        dj.Cue();
+        Assert.Near(0, dj.Deck.PositionSeconds, 1e-9, "Cue drops the needle on the hook");
+        Assert.Near(TurntableDeck.NominalOmega, dj.Deck.Omega, 0.01 * TurntableDeck.NominalOmega, "without touching the platter's speed");
+        Assert.Equal(0, rig.Sent(mark).Count, "and without a pulse: the cue is felt when the record moves over it");
+
+        // A hand on the record: Cue moves the hand with the needle, so the record stays held, on the hook.
+        dj.Deck.Advance(2);
+        dj.Grab(rig.Now);
+        Scratch(rig, dj, 30);
+        dj.Deck.Advance(0.2);
+        dj.Cue();
+        dj.Deck.Advance(0.5);
+        double fromCue = Math.Min(dj.Deck.PositionSeconds, dj.Record.Seconds - dj.Deck.PositionSeconds);
+        Assert.True(dj.HandDown && dj.Deck.HandDown && fromCue < 1e-3, $"held on the cue ({fromCue * 1000:0.000} ms from it)");
+    }
+
+    private static void DjCrossfader()
+    {
+        var (rig, mixer, a, b) = DjMixer();
+        Assert.True(a.Gain == 1 && b.Gain == 1, "both decks play with the crossfader in the middle");
+        mixer.SetCrossfader(0.3);
+        Assert.Equal(0, rig.Sent().Count, "moving while both are open is quiet");
+        rig.Wait(50);
+        mixer.SetCrossfader(0.01);
+        Assert.True(a.Gain == 1 && b.Gain == 0, "near the left end, deck A alone");
+        rig.Wait(50);
+        mixer.SetCrossfader(0);
+        rig.Wait(50);
+        mixer.SetCrossfader(0.3);
+        Assert.True(a.Gain == 1 && b.Gain == 1, "B cuts back in");
+        rig.Wait(50);
+        mixer.SetCrossfader(0.99);
+        Assert.True(a.Gain == 0 && b.Gain == 1, "near the right end, deck B alone");
+        rig.Wait(50);
+        mixer.SetCrossfader(0.02);
+        Assert.True(a.Gain == 1 && b.Gain == 0, "a jump end to end swaps them");
+        var aligns = rig.Sent(1, Waveform.Align);
+        Assert.Equal("6,9,6,9", string.Join(",", aligns.Select(e => (int)Math.Round(e.Requested * 10))),
+            "an Align each time a deck cuts in or out (sharper cutting in), and one for a swap");
+        Assert.True(rig.Sent().Count == aligns.Count && aligns.All(e => e.Source == "turntable.crossfader"), "only those, from the crossfader");
+    }
+
+    private static void DjCut()
+    {
+        var (rig, mixer, a, b) = DjMixer();
+        mixer.SetCut(1, true);
+        Assert.True(a.Gain == 1 && b.Gain == 0 && mixer.CutHeld(1) && !mixer.CutHeld(0), "cut B silences B only");
+        mixer.SetCut(1, true);
+        rig.Wait(50);
+        mixer.SetCut(1, false);
+        Assert.True(a.Gain == 1 && b.Gain == 1, "letting go brings B back");
+        Assert.Equal(1, rig.Count(Waveform.Press), "the cut button presses once, however long it's held");
+        Assert.Equal(1, rig.Count(Waveform.Release), "and releases once");
+        rig.Wait(50);
+        mixer.SetCut(0, true);
+        rig.Wait(50);
+        mixer.SetCrossfader(0.99);
+        rig.Wait(50);
+        mixer.SetCrossfader(0.5);
+        Assert.Equal(0.0, a.Gain, "a held cut keeps A silent whatever the crossfader does");
+        rig.Wait(50);
+        mixer.SetCut(0, false);
+        Assert.Equal(1.0, a.Gain, "until it's let go");
+
+        // In the audio: a cut deck fades out within milliseconds and stays silent.
+        a.MotorOn = true;
+        var playing = new float[3 * 48000];
+        a.RenderAdd(playing, 48000);
+        mixer.SetCut(0, true);
+        var cut = new float[4800];
+        a.RenderAdd(cut, 48000);
+        double before = Rms(playing.AsSpan(2 * 48000)), after = Rms(cut.AsSpan(480));
+        Assert.True(before > 0.05 && after < 0.002, $"playing at {before:0.000} RMS, {after:0.0000} RMS from 10 ms after the cut");
+    }
+
+    private static void TracksShape()
+    {
+        Record a = TrackA.Value, b = TrackB.Value;
+        Assert.True(a.Name != b.Name && a.Style != b.Style, "two different tracks");
+        foreach (var track in new[] { a, b })
+        {
+            Assert.Equal(Tracks.Samples, track.Samples.Length, $"{track.Name}: samples");
+            Assert.Near(Tracks.Revolutions * 60 / TurntableDeck.Rpm, track.Seconds, 1e-4, $"{track.Name}: {Tracks.Revolutions} turns at 33⅓ RPM, so the cue stays under the sticker");
+            var cues = track.Onsets.Where(o => o.Cue).ToList();
+            Assert.True(cues.Count == 1 && cues[0].Seconds == 0 && track.Onsets[0].Cue, $"{track.Name}: one cue, the hook at the start");
+            Assert.True(!track.Onsets.Any(o => o.Seconds > 0 && o.Seconds < 1.9), $"{track.Name}: the hook plays alone, so a baby scratch on it feels only the cue");
+            for (int i = 1; i < track.Onsets.Count; i++)
+                Assert.True(track.Onsets[i].Seconds - track.Onsets[i - 1].Seconds >= Tracks.MergeSeconds, $"{track.Name}: onsets in order, and far enough apart to feel");
+        }
+        Assert.Equal("Kick,Snare,Stab", string.Join(",", a.Onsets.Select(o => o.Label).Distinct().Order(StringComparer.Ordinal)), "Brass Tacks: what you feel");
+        Assert.Equal("Clap,Kick,Stab,Tom", string.Join(",", b.Onsets.Select(o => o.Label).Distinct().Order(StringComparer.Ordinal)), "Neon Hit: what you feel");
+    }
+
+    private static void TracksLevels()
+    {
+        foreach (var track in new[] { TrackA.Value, TrackB.Value })
+        {
+            var s = track.Samples;
+            int rate = track.Rate;
+            double body = Tracks.Rms(s, Tracks.BodyStart, (int)(11 * Tracks.BarSeconds * rate));
+            Assert.Near(Tracks.BodyRms, body, 0.005, $"{track.Name}: the beat's loudness, matched across the decks");
+            double hook = Tracks.Rms(s, 0, (int)(0.4 * rate));
+            Assert.True(hook > Tracks.BodyRms, $"{track.Name}: the hook stands out ({hook:0.000} RMS)");
+            Assert.InRange(0.3, 0.95, s.Max(Math.Abs), $"{track.Name}: peak, with headroom");
+            double tail = Tracks.Rms(s, s.Length - (int)(0.3 * rate), s.Length);
+            Assert.True(tail < 0.01, $"{track.Name}: the last beat fades to silence ({tail:0.0000} RMS)");
+            Assert.True(Math.Abs(s[^1] - s[0]) < 0.05, $"{track.Name}: looping back to the hook doesn't click ({s[^1]:0.000} to {s[0]:0.000})");
+        }
+    }
+
+    private static void TracksMerge()
+    {
+        var merged = Tracks.Merge(
+        [
+            new Onset(0.5, 0.85, "Kick", false),
+            new Onset(0, 0.8, "Stab", true),
+            new Onset(0.51, 0.9, "Stab", false),
+            new Onset(0.02, 0.9, "Snare", false),
+            new Onset(1, 0.6, "Clap", false),
+        ]);
+        Assert.Equal("0 Snare cue, 0.5 Stab, 1 Clap", string.Join(", ", merged.Select(o => FormattableString.Invariant($"{o.Seconds} {o.Label}{(o.Cue ? " cue" : "")}"))),
+            "sorted; hits under 30 ms apart are one, named after the strongest; a cue stays a cue");
+    }
+
     private static double Rms(ReadOnlySpan<float> samples)
     {
         double sum = 0;
@@ -207,7 +336,7 @@ internal static class ScenarioTests
 
     private static void DeckRender()
     {
-        var deck = new TurntableDeck(ScratchRecord.Value) { MotorOn = true };
+        var deck = new TurntableDeck(TrackA.Value) { MotorOn = true };
         var spin = new float[48000];
         deck.RenderAdd(spin, 48000);
         Assert.Near(TurntableDeck.NominalOmega, deck.Omega, 0.03 * TurntableDeck.NominalOmega, "up to 33⅓ RPM in a second");
@@ -222,8 +351,8 @@ internal static class ScenarioTests
         deck.Advance(3);
         Assert.Near(0, deck.Omega, 0.05, "brakes to a stop with the motor off");
 
-        // Pull a record back through the "ahh" (0.46 s from the cue): 1 rad of platter is 0.29 s of groove.
-        var scratch = new TurntableDeck(ScratchRecord.Value);
+        // Pull a record back through the hook (the stab on the cue lasts 0.45 s): 1 rad of platter is 0.29 s of groove.
+        var scratch = new TurntableDeck(TrackA.Value);
         scratch.Grab(0);
         scratch.MoveHand(1.2);
         scratch.Advance(0.1);
@@ -231,21 +360,20 @@ internal static class ScenarioTests
         var back = new float[2400];
         scratch.RenderAdd(back, 48000);
         Assert.True(scratch.Omega < 0, "pulling back turns the platter backward");
-        Assert.True(Rms(back) > 0.02, $"and the vowel plays backward ({Rms(back):0.000})");
+        Assert.True(Rms(back) > 0.02, $"and the stab plays backward ({Rms(back):0.000})");
         Assert.InRange(0, 0.12, scratch.PositionSeconds, "the stylus went back toward the cue");
     }
 
     private static void MixerRange()
     {
-        var mixer = new Mixer { Deck = new TurntableDeck(ScratchRecord.Value) { MotorOn = true }, Volume = 1f };
-        var (loop, _) = (Synth.BreakLoop(92, out double seconds), 0);
-        mixer.Loop = new LoopPlayer(loop) { Playing = true, Gain = 1f };
+        var (a, b) = (new TurntableDeck(TrackA.Value) { MotorOn = true }, new TurntableDeck(TrackB.Value) { MotorOn = true });
+        var mixer = new Mixer { Decks = [a, b], Volume = 1f };
         for (int i = 0; i < 30; i++) mixer.Play(Synth.Kick(), 1f);
         var buffer = new float[9600];
         mixer.Render(buffer, 48000);
         Assert.True(buffer.All(s => s is >= -1f and <= 1f && float.IsFinite(s)), "limited to ±1");
         Assert.True(Rms(buffer) > 0.05, "and audible");
-        Assert.True(seconds > 1, "the loop is at least a bar");
+        Assert.True(a.RenderedSamples == 9600 && b.RenderedSamples == 9600, "both decks play in the mix");
         mixer.Muted = true;
         Array.Clear(buffer);
         mixer.Render(buffer, 48000);
@@ -391,7 +519,7 @@ internal static class ScenarioTests
         var rig = new Rig();
         var fabric = new FabricModel(rig.Bus) { Fabric = FabricKind.Corduroy };
         Assert.Equal(20, Stroke(rig, fabric, 6, 50, 246, 50), "20 wales across 240 DIP");
-        Assert.Equal(20, rig.Count(Waveform.Click), "a Click per wale");
+        Assert.Equal(20, rig.Count(Waveform.Step), "a Step per wale");
         long mark = rig.Bus.Mark;
         Assert.Equal(0, Stroke(rig, fabric, 30, 10, 30, 300), "along the wale");
         Assert.Equal(0, rig.Since(mark).Count, "silent along the wale");

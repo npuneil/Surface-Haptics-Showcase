@@ -5,7 +5,7 @@ namespace HapticsShowcase.Audio;
 /// <summary>A sound starting at <paramref name="Seconds"/> into the record. The cue is where the DJ's sticker marks the record.</summary>
 public readonly record struct Onset(double Seconds, double Strength, string Label, bool Cue);
 
-/// <summary>One locked groove of audio with its onsets and a loudness envelope (100 frames a second, 0 to 1).</summary>
+/// <summary>A record's audio, looping like a locked groove, with its onsets and a loudness envelope (100 frames a second, 0 to 1).</summary>
 public sealed class Record
 {
     public const int EnvelopeRate = 100;
@@ -32,6 +32,9 @@ public sealed class Record
     }
 
     public string Name { get; }
+
+    /// <summary>Genre, tempo and key, for the deck's label.</summary>
+    public string Style { get; init; } = "";
 
     public float[] Samples { get; }
 
@@ -65,42 +68,9 @@ public sealed class Record
     }
 }
 
-public static class Records
-{
-    /// <summary>
-    /// The scratch record: one revolution at 33⅓ RPM (1.8 s) holding "ahh" at the cue, a horn stab, a kick and a snare, with the
-    /// light crackle of vinyl locked to the groove so it scratches with the sound.
-    /// </summary>
-    public static Record Scratch()
-    {
-        double seconds = 60.0 / TurntableDeck.Rpm;
-        var buffer = new float[(int)Math.Round(seconds * Synth.Rate)];
-        Synth.Mix(buffer, Synth.Vowel(), 0.0, 0.95f);
-        Synth.Mix(buffer, Synth.Horn(), 0.80, 0.85f);
-        Synth.Mix(buffer, Synth.Kick(), 1.30, 0.9f);
-        Synth.Mix(buffer, Synth.Snare(), 1.52, 0.75f);
-        var rng = new Rng(101);
-        for (int i = 0; i < buffer.Length; i++) buffer[i] += (float)(0.004 * rng.Signed());
-        for (int pop = 0; pop < 14; pop++)
-        {
-            int at = rng.Range(0, buffer.Length - 200);
-            double size = 0.04 + 0.12 * rng.Unit();
-            for (int i = 0; i < 120; i++) buffer[at + i] += (float)(size * Math.Exp(-i / 18.0) * (i % 2 == 0 ? 1 : -0.6));
-        }
-        Onset[] onsets =
-        [
-            new(0.0, 1.0, "Ahh", true),
-            new(0.80, 0.9, "Horn", false),
-            new(1.30, 0.85, "Kick", false),
-            new(1.52, 0.7, "Snare", false),
-        ];
-        return new Record("Scratch record: Ahh / Horn / Kick / Snare", buffer, Synth.Rate, onsets);
-    }
-}
-
 /// <summary>
-/// A turntable's platter and the scratch record on it. The platter spins at 33⅓ RPM when the motor is on (with spin-up and
-/// braking), follows the DJ's hand while it holds the record, and plays the groove at whatever speed and direction it turns.
+/// A turntable's platter and the record on it. The platter spins at 33⅓ RPM when the motor is on (with spin-up and braking),
+/// follows the DJ's hand while it holds the record, and plays the groove at whatever speed and direction it turns.
 /// Thread-safe: the UI thread moves the hand, the audio thread renders and advances the physics.
 /// </summary>
 public sealed class TurntableDeck(Record record)
@@ -110,6 +80,9 @@ public sealed class TurntableDeck(Record record)
     public const double SpinUpSeconds = 0.22;
     public const double BrakeSeconds = 0.45;
 
+    /// <summary>Samples over which <see cref="Cue"/> crossfades from where the needle was (5 ms at 48 kHz), so the jump doesn't click.</summary>
+    public const int CueFadeSamples = 240;
+
     /// <summary>Platter speed at 33⅓ RPM, radians a second (2π every 1.8 s).</summary>
     public static readonly double NominalOmega = 2 * Math.PI * Rpm / 60.0;
 
@@ -118,6 +91,8 @@ public sealed class TurntableDeck(Record record)
     private double _gain = 1, _gainTarget = 1;
     private bool _motor, _handDown;
     private double _dcIn, _dcOut;
+    private double _fadeOffset;
+    private int _fadeLeft;
     private long _rendered;
 
     public Record Record { get; } = record;
@@ -175,12 +150,32 @@ public sealed class TurntableDeck(Record record)
         lock (_gate) _handDown = false;
     }
 
+    /// <summary>
+    /// Drops the needle back on the cue (the start of the record) without touching the platter's speed, crossfading from where it
+    /// was. A hand on the record keeps holding it, now at the cue. Returns the radians the needle moved, so a model of the hand can
+    /// move with it.
+    /// </summary>
+    public double Cue()
+    {
+        lock (_gate)
+        {
+            double delta = -HapticMath.Mod(_angle / NominalOmega, Record.Seconds) * NominalOmega;
+            if (delta == 0) return 0;
+            _fadeOffset = -delta;
+            _fadeLeft = CueFadeSamples;
+            _angle += delta;
+            _hand += delta;
+            return delta;
+        }
+    }
+
     /// <summary>Runs the physics without audio, for when no audio device is available.</summary>
     public void Advance(double seconds)
     {
         if (seconds <= 0) return;
         lock (_gate)
         {
+            _fadeLeft = 0;
             int steps = Math.Clamp((int)Math.Ceiling(seconds / 0.001), 1, 1000);
             double dt = seconds / steps;
             for (int i = 0; i < steps; i++) StepPhysics(dt, 1 - Math.Exp(-dt / HandFollowSeconds), 1 - Math.Exp(-dt / SpinUpSeconds), 1 - Math.Exp(-dt / BrakeSeconds));
@@ -200,7 +195,13 @@ public sealed class TurntableDeck(Record record)
             {
                 StepPhysics(dt, kHand, kUp, kBrake);
                 _gain += (_gainTarget - _gain) * kGain;
-                double x = Record.SampleAt(_angle * samplesPerRadian) * _gain;
+                double x = Record.SampleAt(_angle * samplesPerRadian);
+                if (_fadeLeft > 0)
+                {
+                    double w = _fadeLeft-- / (double)CueFadeSamples;
+                    x = x * (1 - w) + Record.SampleAt((_angle + _fadeOffset) * samplesPerRadian) * w;
+                }
+                x *= _gain;
                 // DC blocker: a record held still outputs a constant, which must fade to silence.
                 double y = x - _dcIn + 0.995 * _dcOut;
                 _dcIn = x;
@@ -226,47 +227,19 @@ public sealed class TurntableDeck(Record record)
     }
 }
 
-/// <summary>Loops a buffer (the beat under the scratch), resampled to the output rate.</summary>
-public sealed class LoopPlayer(float[] loop, int sourceRate = Synth.Rate)
-{
-    private double _position;
-
-    public volatile bool Playing;
-
-    public float Gain { get; set; } = 0.5f;
-
-    public void Restart() => _position = 0;
-
-    public void RenderAdd(Span<float> mono, int sampleRate)
-    {
-        if (!Playing || loop.Length == 0) return;
-        double step = sourceRate / (double)sampleRate;
-        for (int i = 0; i < mono.Length; i++)
-        {
-            int a = (int)_position;
-            double f = _position - a;
-            mono[i] += (float)((loop[a] * (1 - f) + loop[(a + 1) % loop.Length] * f) * Gain);
-            _position += step;
-            if (_position >= loop.Length) _position -= loop.Length;
-        }
-    }
-}
-
 /// <summary>
-/// Sums everything audible: the turntable, the beat and short one-shot sounds, with a soft limiter. <see cref="Render"/> runs on
-/// the audio thread; the setters and <see cref="Play"/> are safe from any thread.
+/// Sums everything audible: the turntable decks and short one-shot sounds, with a soft limiter. <see cref="Render"/> runs on the
+/// audio thread; the setters and <see cref="Play"/> are safe from any thread.
 /// </summary>
 public sealed class Mixer
 {
     private readonly object _gate = new();
     private readonly List<(float[] Sound, double Position, float Gain)> _voices = [];
-    private volatile TurntableDeck? _deck;
-    private volatile LoopPlayer? _loop;
+    private volatile TurntableDeck[] _decks = [];
     private long _frames;
 
-    public TurntableDeck? Deck { get => _deck; set => _deck = value; }
-
-    public LoopPlayer? Loop { get => _loop; set => _loop = value; }
+    /// <summary>The decks playing, summed; each one's <see cref="TurntableDeck.Gain"/> is its channel on the crossfader.</summary>
+    public TurntableDeck[] Decks { get => _decks; set => _decks = value ?? []; }
 
     public float Volume { get; set; } = 0.8f;
 
@@ -287,8 +260,7 @@ public sealed class Mixer
     public void Render(Span<float> mono, int sampleRate)
     {
         mono.Clear();
-        _deck?.RenderAdd(mono, sampleRate);
-        _loop?.RenderAdd(mono, sampleRate);
+        foreach (var deck in _decks) deck.RenderAdd(mono, sampleRate);
         lock (_gate)
         {
             double step = Synth.Rate / (double)sampleRate;

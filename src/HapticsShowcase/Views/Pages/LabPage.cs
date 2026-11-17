@@ -12,7 +12,7 @@ namespace HapticsShowcase.App.Views.Pages;
 /// </summary>
 internal sealed class LabPage(Services services) : ShowcasePage(services)
 {
-    private static readonly Waveform[] Pulses = [.. Waveforms.Language, Waveform.Press, Waveform.Release];
+    private static readonly Waveform[] Pulses = [.. Waveforms.Pulses];
     private static readonly Waveform[] Continuous = Waveforms.All.Where(w => w.Kind == WaveformKind.Continuous).Select(w => w.Waveform).ToArray();
 
     private readonly Dictionary<Waveform, Button> _play = [];
@@ -22,7 +22,7 @@ internal sealed class LabPage(Services services) : ShowcasePage(services)
     private readonly TextBlock _intensityLine = Id(Small(""), "lab-intensity-line");
     private readonly TextBlock _rhythmResult = Id(Body("Fire a rhythm to see how many pulses get through."), "lab-rhythm-result");
     private readonly TextBlock _holdResult = Id(Small("Nothing played yet."), "lab-hold-result");
-    private static readonly string[] DiagnosticLabels = ["Windows API", "Device", "Intensity", "Warm-up", "Device calls", "Bus", "Held back", "Status", "Last error"];
+    private static readonly string[] DiagnosticLabels = ["Windows API", "Device", "Intensity", "Waveforms", "Warm-up", "Device calls", "Bus", "Held back", "Status", "Last error"];
     private readonly Grid _diagnostics = Id(new Grid { ColumnSpacing = 18, RowSpacing = 6 }, "lab-diagnostics");
     private readonly TextBlock[] _diagnosticValues = new TextBlock[DiagnosticLabels.Length];
     private string _diagnosticsText = "";
@@ -47,7 +47,8 @@ internal sealed class LabPage(Services services) : ShowcasePage(services)
             H1("Feel each pulse on its own"),
             Set(Body(
                 "Every prototype is built from these pulses. Glide the pointer across the tiles with a finger on the touchpad and each " +
-                "one plays as you enter it; Play repeats one. Then push the timing rules and see what they hold back, and why."),
+                "one plays as you enter it; Play repeats one. The first five are the ones every haptic touchpad and mouse must play; the " +
+                "rest are optional, and a device that lacks one plays its fallback. Then push the timing rules and see what they hold back, and why."),
                 t => { t.MaxWidth = 860; t.HorizontalAlignment = HorizontalAlignment.Left; }));
 
         var tiles = new AdaptiveGrid(180, 5, 12).With(Pulses.Select(Tile).ToArray());
@@ -109,7 +110,8 @@ internal sealed class LabPage(Services services) : ShowcasePage(services)
                 WaveChip(waveform),
                 Text(info.Feel, 14, Ink, FontWeights.SemiBold),
                 Small(info.UseFor),
-                Small($"Cooldown\u00A0{HapticBus.CooldownMs(waveform):0}\u00A0ms · priority\u00A0{info.Priority}", AccentDeep)),
+                Small($"Cooldown\u00A0{HapticBus.CooldownMs(waveform):0}\u00A0ms · priority\u00A0{info.Priority}" +
+                      (info.Optional ? $" · optional, else\u00A0{Waveforms.Info(info.Fallback).Name}" : ""), AccentDeep)),
             new Border(),
             play), 14), "lab-tile-" + Key(waveform), info.Name);
         tile.PointerEntered += (_, _) => Feel(waveform, "lab.hover");
@@ -342,6 +344,7 @@ internal sealed class LabPage(Services services) : ShowcasePage(services)
             h.IntensitySupported is { } supported
                 ? (supported ? "supported" : "not supported: the device plays its own strength")
                 : "unknown until a haptic device gives input",
+            h.DescribeWaveforms(),
             warmUp,
             $"{h.Attempts:N0} made, {h.Accepted:N0} accepted, {h.Refused:N0} refused, {h.Exceptions:N0} errors"
                 + (h.OptionalErrors > 0 ? $", {h.OptionalErrors:N0} from continuous waveforms" : ""),

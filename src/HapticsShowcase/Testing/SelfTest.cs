@@ -38,10 +38,12 @@ internal static class SelfTest
         Add("haptics.waveform-coverage", matched >= 10, $"{matched} waveform IDs confirmed against the platform (need at least 10)");
 
         // Assets: every generator the app runs at startup or on first visit, timed.
-        var scratch = Time(timings, "scratchRecordMs", Records.Scratch);
-        Add("audio.scratch-record", Math.Abs(scratch.Seconds - 1.8) < 0.01 && scratch.Onsets.Count == 4, $"{scratch.Seconds:0.000} s groove, {scratch.Onsets.Count} onsets, cue at {scratch.Onsets[0].Seconds:0.00} s");
-        var loop = Time(timings, "breakLoopMs", () => Synth.BreakLoop(92, out _));
-        Add("audio.break-loop", loop.Length > Synth.Rate && loop.Max(Math.Abs) > 0.05f, $"{loop.Length / (double)Synth.Rate:0.00} s beat");
+        var trackA = Time(timings, "trackBrassTacksMs", Tracks.BrassTacks);
+        var trackB = Time(timings, "trackNeonHitMs", Tracks.NeonHit);
+        double turns = Tracks.Revolutions * 60 / TurntableDeck.Rpm;
+        foreach (var (name, track) in new[] { ("audio.track-a", trackA), ("audio.track-b", trackB) })
+            Add(name, Math.Abs(track.Seconds - turns) < 0.001 && track.Onsets.Count(o => o.Cue) == 1 && track.Samples.Max(Math.Abs) > 0.05f,
+                $"{track.Name}: {track.Seconds:0.000} s ({Tracks.Revolutions} turns at 33⅓ RPM), {track.Onsets.Count} onsets, {track.Style}");
         var volume = Time(timings, "scanVolumeMs", () => new ScanVolume());
         var pixels = new byte[ScanVolume.Size * ScanVolume.Size * 4];
         Time(timings, "windowAllSlicesMs", () =>
@@ -69,7 +71,8 @@ internal static class SelfTest
 
         // Audio: the real graph, muted, with the turntable's motor on. Its physics only advance inside the audio render, so the
         // platter's angle after rendering proves the deck and the device clock agree.
-        var mixer = new Mixer { Muted = true, Deck = new TurntableDeck(scratch) { MotorOn = true } };
+        var deck = new TurntableDeck(trackA) { MotorOn = true };
+        var mixer = new Mixer { Muted = true, Decks = [deck] };
         using (var engine = new AudioEngine(mixer))
         {
             bool started = Task.Run(engine.StartAsync).GetAwaiter().GetResult();
@@ -86,7 +89,7 @@ internal static class SelfTest
                 double rendered = frames / (double)engine.SampleRate;
                 Add("audio.graph", rendered > 0.6 * seconds, $"{engine.Status}; rendered {rendered:0.00} s of audio in {seconds:0.00} s");
                 // Spin-up takes ~0.22 s (time constant), so after ~1 s the platter turns at close to 33⅓ RPM.
-                double rpm = mixer.Deck!.Omega / TurntableDeck.NominalOmega * TurntableDeck.Rpm;
+                double rpm = deck.Omega / TurntableDeck.NominalOmega * TurntableDeck.Rpm;
                 Add("audio.turntable", Math.Abs(rpm - TurntableDeck.Rpm) < 1.0, $"platter at {rpm:0.00} RPM after {rendered:0.00} s rendered (33.33 expected)");
                 timings["audioLatencyMs"] = Math.Round(engine.LatencyMs, 2);
                 timings["audioQuantumMs"] = Math.Round(engine.QuantumSamples * 1000.0 / Math.Max(1, engine.SampleRate), 2);

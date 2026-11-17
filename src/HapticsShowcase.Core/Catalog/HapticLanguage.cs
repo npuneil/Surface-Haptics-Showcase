@@ -58,14 +58,18 @@ public static class HapticLanguage
 
         Line("## The vocabulary");
         Line();
-        Line("| Waveform | ID | Feels like | Use it for | Priority | Cooldown |");
-        Line("|---|---|---|---|:-:|--:|");
+        Line("| Waveform | ID | Feels like | Use it for | If the device lacks it | Priority | Cooldown |");
+        Line("|---|---|---|---|---|:-:|--:|");
         foreach (var w in pulses)
-            Line($"| **{w.Name}**{(w.Optional ? " (optional)" : "")} | {Id(w.Waveform)} | {w.Feel} | {w.UseFor} | {w.Priority} | {Ms(HapticBus.CooldownMs(w.Waveform))} |");
+            Line($"| **{w.Name}**{(w.Optional ? " (optional)" : "")} | {Id(w.Waveform)} | {w.Feel} | {w.UseFor} | " +
+                 $"{(w.Optional ? $"Plays {Name(w.Fallback)}" : "Every touchpad and mouse has it")} | {w.Priority} | {Ms(HapticBus.CooldownMs(w.Waveform))} |");
         Line();
         Line($"- **Priority.** When one input could fire several pulses, only the most important is sent: {priorities}. A tie goes to the stronger request.");
         Line("- **Cooldown.** An event is held back if the same waveform was sent less than its cooldown ago.");
-        Line("- **Optional.** A device may not implement it. Every send carries fallback 0, so Windows can substitute a waveform of the same kind when a device lacks one.");
+        Line($"- **Optional.** Windows' input haptics implementation guide requires every haptic touchpad and mouse to play " +
+             $"{string.Join(", ", Waveforms.Mandatory.Select(Name))}. The rest are optional, and Click is forbidden on touchpads, where it " +
+             "would be confused with the touchpad's own click. So an optional pulse is sent with an explicit fallback from the mandatory " +
+             "five, and no prototype uses Click. The Lab lists what the device in use reports it plays.");
         Line();
         Line("### Continuous and pen waveforms");
         Line();

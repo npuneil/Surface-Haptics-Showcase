@@ -12,7 +12,7 @@ public static class Fabrics
     public static readonly IReadOnlyList<FabricInfo> All =
     [
         new(FabricKind.Corduroy, "Corduroy", "Wide-wale corduroy trucker jacket", 128m, "Ribbed one way, smooth the other",
-            "A crisp Click on every wale (12 DIP apart) moving across them; nothing moving along them", "#B5823F"),
+            "A firm Step on every wale (12 DIP apart) moving across them; nothing moving along them", "#B5823F"),
         new(FabricKind.Denim, "Denim", "Raw selvedge denim jeans", 165m, "Fine diagonal twill with the odd slub",
             "A light Hover on every twill line (7 DIP apart, at 63°), firmer on slub yarns; quiet tracing along the twill", "#1F3A68"),
         new(FabricKind.CableKnit, "Cable knit", "Chunky cable-knit sweater", 98m, "Raised cables between soft purl channels",
@@ -157,7 +157,7 @@ public sealed class FabricModel(HapticBus bus)
         if (before == after) return null;
         return fabric switch
         {
-            FabricKind.Corduroy => (Waveform.Click, 0.75, PulseKind.Detent),
+            FabricKind.Corduroy => (Waveform.Step, 0.75, PulseKind.Detent),
             FabricKind.Denim => (Waveform.Hover, IsSlub(Math.Max(before.A, after.A)) ? 0.8 : 0.45, PulseKind.Texture),
             FabricKind.CableKnit when before.A != after.A => (Waveform.Collide, 0.5, PulseKind.Detent),
             FabricKind.CableKnit => after.InCable ? (Waveform.Collide, 0.55, PulseKind.Detent) : (Waveform.Hover, 0.3, PulseKind.Texture),

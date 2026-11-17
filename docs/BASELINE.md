@@ -26,14 +26,14 @@ the outcome.
 
 | Convention | Where it lives here |
 |---|---|
-| Raw waveform IDs (the HID usage IDs behind `KnownSimpleHapticsControllerWaveforms`), sent with fallback 0 so Windows can substitute a waveform of the same kind when a device lacks one | `Haptics/Waveform.cs`, `Platform/InputHapticsOutput.cs` |
+| Raw waveform IDs (the HID usage IDs behind `KnownSimpleHapticsControllerWaveforms`) | `Haptics/Waveform.cs`, `Platform/InputHapticsOutput.cs` |
 | Haptics only when the API is present, supported, and a haptic device is connected | `InputHapticsOutput` constructor |
 | Intensity = (35% + 65% × the Strength slider) × the request, so the slider's low end is still felt | `HapticBus.Scale`, `HapticBus.StrengthFloor` |
 | Intensity only where the controller supports it; full strength sent plain; a refused scaled send retried without intensity | `InputHapticsOutput.Send` |
 | A bounded warm-up: a Stop every 100 ms until the device answers, at most 20 tries (`InputHapticsOutput.WarmUpLimit`). An unbounded one would keep cancelling real feedback | `InputHapticsOutput.WarmUp` |
 | A failed call turns haptics off for the session rather than throwing into input handling | `InputHapticsOutput.Play` |
 | No controller pinned: each pulse goes to the device that most recently gave input (touchpad, pen or mouse) | `InputHapticsManager.GetForCurrentThread`, called on the UI thread |
-| The same vocabulary: Hover, Collide, Align, Step, Grow, Click, Success and Error, with Success and Error optional | `Waveforms.Language` |
+| Its vocabulary, less Click: Hover, Collide, Align, Step, Grow, Success and Error, with Success and Error optional | `Waveforms.Language` |
 
 `src/HapticsShowcase.Core` paths are relative to that folder; `Platform/`, `Testing/` and `Views/` are in `src/HapticsShowcase`.
 
@@ -44,6 +44,7 @@ What a showcase of many prototypes needed on top:
 | Addition | Where it lives |
 |---|---|
 | One bus for every pulse, with timing rules: textures and detents at least 16 ms apart, 24 ms of quiet after an event, and a cooldown per event (20 to 300 ms) | `Haptics/HapticBus.cs` |
+| Pulses every touchpad plays. Windows' implementation guide requires Hover, Collide, Align, Step and Grow of every haptic touchpad and mouse, makes the rest optional, and forbids Click on touchpads. So no prototype uses Click, and each optional pulse goes with an explicit fallback from the five, rather than fallback 0. The Lab and the log list the waveforms the device in use reports | `WaveformInfo.Fallback` in `Haptics/Waveform.cs`, `InputHapticsOutput.Send`, `Views/Pages/LabPage.cs` |
 | One pulse per input: when several could fire, a priority order picks the most important | `PulsePicker` in `HapticBus.cs` |
 | A pulse monitor that draws every pulse as it fires, including the ones held back and why | `Views/Controls/PulseMonitor.cs` |
 | Sound in step with the haptics, from a low-latency AudioGraph | `Platform/AudioEngine.cs`, `Audio/` |
@@ -59,6 +60,8 @@ code that enforces them.
 
 - [Haptics design guidelines](https://learn.microsoft.com/windows/apps/design/signature-experiences/haptics): the waveform meanings
   and when to use each.
+- [Input device haptics implementation guide](https://learn.microsoft.com/windows-hardware/design/component-guidelines/input-haptics-implementation-guide):
+  which waveforms a haptic touchpad or mouse must play, may play, and mustn't.
 - [Implement haptic feedback in Windows apps](https://learn.microsoft.com/windows/apps/develop/input/haptics).
 - [`InputHapticsManager`](https://learn.microsoft.com/uwp/api/windows.devices.haptics.inputhapticsmanager) API reference
   (Windows 11 24H2, build 26100, and later).

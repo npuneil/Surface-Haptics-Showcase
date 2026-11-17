@@ -4,16 +4,16 @@ using HapticsShowcase.Haptics;
 namespace HapticsShowcase.Scenarios;
 
 /// <summary>
-/// DJ Scratch: what the DJ's hand feels. Haptics follow the hand on the record (a press-drag, or two-finger scrolling on the
-/// touchpad), because that is the groove moving under the stylus:
+/// DJ Scratch: what the DJ's hand feels on one deck. Haptics follow the hand on the record (a press-drag, or two-finger scrolling
+/// on the touchpad), because that is the groove moving under the stylus:
 /// <list type="bullet">
 /// <item>groove grain: a light Hover pulse every few degrees of travel, stronger when faster and when the groove is loud;</item>
-/// <item>the cue sticker (start of the "ahh"): a sharp Align;</item>
-/// <item>every other sound's start (horn, kick, snare): a Click, so you feel the beat you're scratching;</item>
+/// <item>the cue, the hook at the start of the record, under the sticker: a sharp Align;</item>
+/// <item>every other drum hit and hook (kick, snare, clap, tom, stab): a Step, so you feel the beat you're scratching;</item>
 /// <item>reversing direction, the heart of a baby scratch: a soft Collide;</item>
-/// <item>motor start: Grow; pitch fader: a Step per percent and an Align at zero; crossfader cut-in: a Click;</item>
-/// <item>cut button: Press going down, Release coming up.</item>
+/// <item>motor start: Grow; pitch fader: a Step per percent and an Align at zero.</item>
 /// </list>
+/// The crossfader and cut buttons between the two decks are <see cref="DjMixerModel"/>.
 /// </summary>
 public sealed class TurntableModel
 {
@@ -21,7 +21,6 @@ public sealed class TurntableModel
     public const double ReverseAfterDegrees = 6.0;
     public const double ReverseConfirmDegrees = 1.5;
     public const double WheelReleaseMs = 150;
-    public const double CutInPoint = 0.04;
     public const double PitchDetent = 0.01;
 
     private readonly HapticBus _bus;
@@ -35,8 +34,6 @@ public sealed class TurntableModel
     private int _direction;
     private double _travel;
     private double _reverse;
-    private double _crossfader = 1;
-    private bool _cut;
 
     public TurntableModel(HapticBus bus, TurntableDeck deck)
     {
@@ -65,10 +62,6 @@ public sealed class TurntableModel
     public Onset? LastOnset { get; private set; }
 
     public double LastOnsetMs { get; private set; } = double.NegativeInfinity;
-
-    public double Crossfader => _crossfader;
-
-    public bool CutHeld => _cut;
 
     /// <summary>The hand takes the record where it is, so grabbing a spinning record never jumps.</summary>
     public void Grab(double nowMs)
@@ -102,6 +95,9 @@ public sealed class TurntableModel
         Deck.Release();
         _lastMoveMs = nowMs;
     }
+
+    /// <summary>Back to the cue: the needle drops on the hook, and a hand on the record keeps holding it there.</summary>
+    public void Cue() => _hand += Deck.Cue();
 
     /// <summary>Two-finger scroll or mouse wheel: grabs the record, moves it, and lets go once scrolling stops.</summary>
     public void Wheel(double units, double nowMs)
@@ -138,27 +134,6 @@ public sealed class TurntableModel
         if (crossed.Crossed(0)) _bus.Pulse(Waveform.Align, 0.95, PulseKind.Event, "turntable.pitch");
         else _bus.Pulse(Waveform.Step, 0.45, PulseKind.Detent, "turntable.pitch");
     }
-
-    /// <summary>Crossfader for the scratch deck, 0 (closed) to 1 (open), with a scratch-style sharp cut-in near closed.</summary>
-    public void SetCrossfader(double value)
-    {
-        value = Math.Clamp(value, 0, 1);
-        bool wasOpen = _crossfader >= CutInPoint, isOpen = value >= CutInPoint;
-        _crossfader = value;
-        ApplyGain();
-        if (wasOpen != isOpen) _bus.Pulse(Waveform.Click, isOpen ? 0.9 : 0.6, PulseKind.Detent, "turntable.crossfader");
-    }
-
-    /// <summary>The cut (transformer) button: held, it closes the scratch deck. You feel it go down (Press) and come up (Release).</summary>
-    public void SetCut(bool held)
-    {
-        if (held == _cut) return;
-        _cut = held;
-        ApplyGain();
-        _bus.Pulse(held ? Waveform.Press : Waveform.Release, held ? 0.8 : 0.6, PulseKind.Event, "turntable.cut");
-    }
-
-    private void ApplyGain() => Deck.Gain = _cut || _crossfader < CutInPoint ? 0 : 1;
 
     private void FeelMove(double beforeRadians, double afterRadians, double nowMs)
     {
@@ -201,7 +176,7 @@ public sealed class TurntableModel
             LastOnset = onset;
             LastOnsetMs = nowMs;
             if (onset.Cue) _pick.Offer(Waveform.Align, 1.0, PulseKind.Event);
-            else _pick.Offer(Waveform.Click, 0.5 + 0.5 * onset.Strength, PulseKind.Event);
+            else _pick.Offer(Waveform.Step, 0.5 + 0.5 * onset.Strength, PulseKind.Event);
         }
 
         if (_grain.Feed(degrees, seconds))
@@ -211,5 +186,60 @@ public sealed class TurntableModel
             _pick.Offer(Waveform.Hover, (0.25 + 0.5 * speed) * (0.55 + 0.45 * loudness), PulseKind.Texture);
         }
         _pick.Commit(_bus, "turntable.scratch");
+    }
+}
+
+/// <summary>
+/// The mixer between the two decks: a scratch crossfader (deck A alone at the left end, B alone at the right, both in between) that
+/// cuts a deck in sharply a few percent from its end, and a cut button per deck that silences it while held. You feel a deck cut in
+/// or out on the crossfader (an Align), and a cut button go down (Press) and come up (Release).
+/// </summary>
+public sealed class DjMixerModel
+{
+    /// <summary>How far the crossfader travels from an end before the far deck cuts in, as on a scratch mixer.</summary>
+    public const double CutInPoint = 0.04;
+
+    private readonly HapticBus _bus;
+    private readonly TurntableDeck[] _decks;
+    private readonly bool[] _cut = new bool[2];
+
+    public DjMixerModel(HapticBus bus, TurntableDeck a, TurntableDeck b)
+    {
+        _bus = bus;
+        _decks = [a, b];
+        Apply();
+    }
+
+    /// <summary>0 is deck A alone, 1 is deck B alone; both play in between.</summary>
+    public double Crossfader { get; private set; } = 0.5;
+
+    /// <summary>Whether the crossfader lets deck <paramref name="deck"/> (0 for A, 1 for B) through.</summary>
+    public bool IsOpen(int deck) => deck == 0 ? Crossfader <= 1 - CutInPoint : Crossfader >= CutInPoint;
+
+    public bool CutHeld(int deck) => _cut[deck];
+
+    public void SetCrossfader(double value)
+    {
+        bool wasA = IsOpen(0), wasB = IsOpen(1);
+        Crossfader = Math.Clamp(value, 0, 1);
+        Apply();
+        bool isA = IsOpen(0), isB = IsOpen(1);
+        if (wasA == isA && wasB == isB) return;
+        bool opened = (isA && !wasA) || (isB && !wasB);
+        _bus.Pulse(Waveform.Align, opened ? 0.9 : 0.6, PulseKind.Detent, "turntable.crossfader");
+    }
+
+    /// <summary>Holds (or lets go of) deck <paramref name="deck"/>'s cut button, which silences it while held.</summary>
+    public void SetCut(int deck, bool held)
+    {
+        if (held == _cut[deck]) return;
+        _cut[deck] = held;
+        Apply();
+        _bus.Pulse(held ? Waveform.Press : Waveform.Release, held ? 0.8 : 0.6, PulseKind.Event, "turntable.cut");
+    }
+
+    private void Apply()
+    {
+        for (int deck = 0; deck < _decks.Length; deck++) _decks[deck].Gain = IsOpen(deck) && !_cut[deck] ? 1 : 0;
     }
 }

@@ -9,11 +9,13 @@ namespace HapticsShowcase.App;
 /// device (touchpad, pen or mouse) most recently gave input to this thread, so every call is made on the UI thread. The conventions
 /// follow Microsoft's Sensory Studio sample, re-implemented here:
 /// <list type="bullet">
-/// <item>raw waveform IDs with fallback 0, so Windows may substitute a waveform of the same kind when a device lacks one;</item>
+/// <item>raw waveform IDs; the five every touchpad and mouse must play go with fallback 0, and the optional ones with an explicit
+/// fallback from those five (<see cref="WaveformInfo.Fallback"/>), because a touchpad may lack them and is forbidden to play Click;</item>
 /// <item>intensity only where the controller supports it, and a retry without it when a scaled send is refused;</item>
 /// <item>a bounded warm-up (a Stop every 100 ms until the device answers, at most 20 times) so the first real pulse isn't lost;</item>
 /// <item>any exception switches haptics off for the session instead of failing every input event after it.</item>
 /// </list>
+/// The first time each kind of device gives input, the waveforms it reports (<c>SupportedFeedback</c>) go to the log and the Lab.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Interoperability", "CA1416", Justification = "Every InputHapticsManager call is guarded at runtime by ApiInformation.IsTypePresent and IsSupported, which the analyzer can't see.")]
 internal sealed class InputHapticsOutput : IHapticOutput
@@ -24,6 +26,8 @@ internal sealed class InputHapticsOutput : IHapticOutput
     internal const int WarmUpLimit = 20;
 
     private readonly int _threadId = Environment.CurrentManagedThreadId;
+    private readonly Dictionary<HapticDeviceType, IReadOnlyList<Waveform>> _waveformsByDevice = [];
+    private readonly HashSet<(HapticDeviceType, Waveform)> _refusalsLogged = [];
     private InputHapticsManager? _manager;
     private DispatcherQueueTimer? _warmUp;
 
@@ -97,13 +101,52 @@ internal sealed class InputHapticsOutput : IHapticOutput
     public bool Send(Waveform waveform, double intensity) =>
         Play("send", manager =>
         {
-            ushort id = (ushort)waveform;
+            ushort id = (ushort)waveform, fallback = (ushort)Waveforms.Info(waveform).Fallback;
             intensity = Math.Clamp(intensity, 0, 1);
             var controller = manager.CurrentHapticsController;
+            Learn(manager, controller);
             IntensitySupported = controller?.IsIntensitySupported;
-            if (intensity >= 0.999 || controller?.IsIntensitySupported == false) return manager.TrySendHapticWaveform(id, 0);
-            return manager.TrySendHapticWaveform(id, 0, intensity) || manager.TrySendHapticWaveform(id, 0);
+            bool ok = intensity >= 0.999 || controller?.IsIntensitySupported == false
+                ? manager.TrySendHapticWaveform(id, fallback)
+                : manager.TrySendHapticWaveform(id, fallback, intensity) || manager.TrySendHapticWaveform(id, fallback);
+            if (!ok && _refusalsLogged.Add((manager.CurrentHapticsControllerDeviceType, waveform)))
+                AppPaths.Log($"Haptics: the {manager.CurrentHapticsControllerDeviceType} refused {Waveforms.Info(waveform).Name} (0x{id:X4}), fallback 0x{fallback:X4}");
+            return ok;
         });
+
+    /// <summary>The discrete waveforms the last device to give input reports it can play, or null until a device has.</summary>
+    public IReadOnlyList<Waveform>? DeviceWaveforms => _waveformsByDevice.GetValueOrDefault(LastDeviceType);
+
+    /// <summary>One line for the Lab: what the last device plays, and which pulses go out as their fallbacks.</summary>
+    public string DescribeWaveforms()
+    {
+        if (!DevicePresent) return "none: no haptic device";
+        if (DeviceWaveforms is not { } plays) return "unknown until a haptic device gives input";
+        var pulses = Waveforms.All.Where(w => w.Kind is WaveformKind.Pulse or WaveformKind.Outcome).ToList();
+        var lacks = pulses.Where(w => !plays.Contains(w.Waveform)).ToList();
+        return $"{DeviceName} plays {string.Join(", ", pulses.Where(w => plays.Contains(w.Waveform)).Select(w => w.Name))}"
+            + (lacks.Count == 0 ? "" : $"; {string.Join(", ", lacks.Select(w => $"{w.Name} as {Waveforms.Info(w.Fallback).Name}"))}");
+    }
+
+    // Reads the controller's waveform list once per kind of device. A failure here is logged and never switches haptics off.
+    private void Learn(InputHapticsManager manager, SimpleHapticsController? controller)
+    {
+        var type = manager.CurrentHapticsControllerDeviceType;
+        if (controller is null || _waveformsByDevice.ContainsKey(type)) return;
+        try
+        {
+            var feedback = controller.SupportedFeedback;
+            _waveformsByDevice[type] = feedback.Select(f => (Waveform)f.Waveform).ToArray();
+            AppPaths.Log($"Haptics: {type} reports {feedback.Count} waveforms: " +
+                string.Join(", ", feedback.Select(f => $"{Waveforms.Info((Waveform)f.Waveform).Name} 0x{f.Waveform:X4} {f.Duration.TotalMilliseconds:0} ms")) +
+                $"; intensity {(controller.IsIntensitySupported ? "supported" : "not supported")}");
+        }
+        catch (Exception exception)
+        {
+            _waveformsByDevice[type] = [];
+            AppPaths.LogError($"Haptics waveform list ({type})", exception);
+        }
+    }
 
     /// <summary>A continuous waveform (buzz, rumble, pen textures) held for a duration.</summary>
     public bool SendForDuration(Waveform waveform, double intensity, TimeSpan duration) =>
